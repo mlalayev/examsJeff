@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  partnerProfile PartnerProfile?
+  partnerPlacements PartnerPlacement[] @relation("PlacedStudent")
   id                          String                @id @default(cuid())
   firstName                   String?
   lastName                    String?
@@ -1235,4 +1237,25 @@ model ClassMonthlyPayment {
   @@index([teacherId, year, month])
   @@index([studentId, year, month])
   @@map("class_monthly_payments")
+}
+
+model PartnerProfile {
+  userId String @id
+  kind String @default("PARTNER")
+  organization String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  placements PartnerPlacement[]
+}
+model PartnerPlacement {
+  id String @id @default(cuid())
+  partnerId String
+  studentId String
+  direction String
+  university String?
+  notes String?
+  createdAt DateTime @default(now())
+  partner PartnerProfile @relation(fields: [partnerId], references: [userId], onDelete: Cascade)
+  student User @relation("PlacedStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  @@index([partnerId])
+  @@index([studentId])
 }
