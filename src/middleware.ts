@@ -21,23 +21,29 @@ function useSecureSessionCookie(req: NextRequest): boolean {
 async function getTokenFromRequest(req: NextRequest) {
   const secret = process.env.NEXTAUTH_SECRET;
   const preferSecure = useSecureSessionCookie(req);
-  
+
   // Try preferred cookie scheme first
   let token = await getToken({ req, secret, secureCookie: preferSecure });
-  
+
   // Fallback to opposite scheme if not found
   if (!token) {
     token = await getToken({ req, secret, secureCookie: !preferSecure });
   }
-  
+
   // Additional debugging for production issues
-  if (!token && process.env.NODE_ENV === 'production') {
-    console.warn('[Auth] No token found for path:', req.nextUrl.pathname, 
-      'Protocol:', req.nextUrl.protocol,
-      'X-Forwarded-Proto:', req.headers.get("x-forwarded-proto"),
-      'Tried secure:', preferSecure);
+  if (!token && process.env.NODE_ENV === "production") {
+    console.warn(
+      "[Auth] No token found for path:",
+      req.nextUrl.pathname,
+      "Protocol:",
+      req.nextUrl.protocol,
+      "X-Forwarded-Proto:",
+      req.headers.get("x-forwarded-proto"),
+      "Tried secure:",
+      preferSecure,
+    );
   }
-  
+
   return token;
 }
 
@@ -76,11 +82,21 @@ export default async function middleware(req: NextRequest) {
     return response;
   }
 
-  if (path === "/dashboard/student-register" || path.startsWith("/dashboard/users/")) {
+  if (
+    path === "/dashboard/student-register" ||
+    path.startsWith("/dashboard/users/")
+  ) {
     const role = (token as any).role;
-    const allowed = path === "/dashboard/student-register" ? ["TEACHER", "ADMIN", "BOSS"] : ["ADMIN", "BOSS"];
-    if (!allowed.includes(role)) return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
-    if (role === "TEACHER" && !(token as any).approved) return NextResponse.redirect(new URL("/pending", req.url));
+    const allowed =
+      path === "/dashboard/student-register"
+        ? ["TEACHER", "ADMIN", "BOSS"]
+        : ["ADMIN", "BOSS"];
+    if (!allowed.includes(role))
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
+    if (role === "TEACHER" && !(token as any).approved)
+      return NextResponse.redirect(new URL("/pending", req.url));
   }
 
   // Student dashboard routes (must be approved unless elevated roles)
@@ -92,7 +108,9 @@ export default async function middleware(req: NextRequest) {
       (token as any).role !== "BOSS" &&
       (token as any).role !== "BRANCH_ADMIN"
     ) {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
     if ((token as any).role === "STUDENT" && !approved) {
       return NextResponse.redirect(new URL("/pending", req.url));
@@ -109,10 +127,12 @@ export default async function middleware(req: NextRequest) {
       const allowed =
         path === "/dashboard/student" ||
         allowedPrefixes.some(
-          (prefix) => path === prefix || path.startsWith(prefix + "/")
+          (prefix) => path === prefix || path.startsWith(prefix + "/"),
         );
       if (!allowed) {
-        return NextResponse.redirect(new URL("/dashboard/student/exams", req.url));
+        return NextResponse.redirect(
+          new URL("/dashboard/student/exams", req.url),
+        );
       }
     }
   }
@@ -123,7 +143,9 @@ export default async function middleware(req: NextRequest) {
     const allowed = ["TEACHER", "ADMIN", "BOSS", "BRANCH_ADMIN"];
     const role = (token as any).role as string | undefined;
     if (!role || !allowed.includes(role)) {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
     if ((token as any).role === "TEACHER" && !approved) {
       return NextResponse.redirect(new URL("/pending", req.url));
@@ -134,14 +156,18 @@ export default async function middleware(req: NextRequest) {
   if (path.startsWith("/dashboard/admin")) {
     const allowed = ["ADMIN", "BOSS"];
     if (!(token as any).role || !allowed.includes((token as any).role)) {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
   }
 
   // Boss dashboard routes (BOSS only)
   if (path.startsWith("/dashboard/boss")) {
     if ((token as any).role !== "BOSS") {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
   }
 
@@ -149,14 +175,18 @@ export default async function middleware(req: NextRequest) {
   if (path.startsWith("/dashboard/branch-admin")) {
     const role = (token as any).role;
     if (role !== "BRANCH_ADMIN" && role !== "BRANCH_BOSS" && role !== "BOSS") {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
   }
 
   // Partner dashboard routes
   if (path.startsWith("/dashboard/partner")) {
     if ((token as any).role !== "PARTNER") {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
   }
 
@@ -165,7 +195,9 @@ export default async function middleware(req: NextRequest) {
     const role = (token as any).role;
     const allowed = ["BOSS", "ADMIN", "BRANCH_ADMIN", "BRANCH_BOSS", "CREATOR"];
     if (!allowed.includes(role)) {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
   }
 
@@ -174,7 +206,9 @@ export default async function middleware(req: NextRequest) {
     const role = (token as any).role;
     const allowed = ["BOSS", "ADMIN", "CREATOR"];
     if (!allowed.includes(role)) {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
   }
 
@@ -183,7 +217,9 @@ export default async function middleware(req: NextRequest) {
     const role = (token as any).role;
     const allowed = ["BOSS", "ADMIN", "CREATOR"];
     if (!allowed.includes(role)) {
-      return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+      return NextResponse.redirect(
+        new URL("/auth/login?error=unauthorized", req.url),
+      );
     }
   }
 
@@ -191,9 +227,5 @@ export default async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    "/dashboard/:path*",
-    "/pending",
-    "/attempts/:path*",
-  ],
+  matcher: ["/dashboard/:path*", "/pending", "/attempts/:path*"],
 };

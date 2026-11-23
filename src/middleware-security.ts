@@ -13,16 +13,16 @@ function getSecurityHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     // Prevent clickjacking
     "X-Frame-Options": "DENY",
-    
+
     // Prevent MIME type sniffing
     "X-Content-Type-Options": "nosniff",
-    
+
     // Enable XSS protection (legacy browsers)
     "X-XSS-Protection": "1; mode=block",
-    
+
     // Referrer policy
     "Referrer-Policy": "strict-origin-when-cross-origin",
-    
+
     // Permissions policy (disable unnecessary features)
     "Permissions-Policy": "camera=(), microphone=(self), geolocation=()",
   };
@@ -30,8 +30,10 @@ function getSecurityHeaders(): Record<string, string> {
   // Content Security Policy (only if enabled)
   if (process.env.CSP_ENABLED === "true") {
     const reportOnly = process.env.CSP_REPORT_ONLY === "true";
-    const headerName = reportOnly ? "Content-Security-Policy-Report-Only" : "Content-Security-Policy";
-    
+    const headerName = reportOnly
+      ? "Content-Security-Policy-Report-Only"
+      : "Content-Security-Policy";
+
     headers[headerName] = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'unsafe-inline'", // Next.js requires unsafe-inline/eval in dev
@@ -50,7 +52,8 @@ function getSecurityHeaders(): Record<string, string> {
 
   // HSTS (only in production with HTTPS)
   if (process.env.NODE_ENV === "production") {
-    headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload";
+    headers["Strict-Transport-Security"] =
+      "max-age=31536000; includeSubDomains; preload";
   }
 
   return headers;
@@ -102,7 +105,8 @@ export function middleware(request: NextRequest) {
     return NextResponse.json(
       {
         error: "Service temporarily unavailable",
-        message: "The platform is currently under maintenance. Please try again later.",
+        message:
+          "The platform is currently under maintenance. Please try again later.",
       },
       {
         status: 503,
@@ -110,25 +114,28 @@ export function middleware(request: NextRequest) {
           "Retry-After": "3600",
           ...securityHeaders,
         },
-      }
+      },
     );
   }
 
   // CORS headers for API routes
   if (pathname.startsWith("/api/")) {
     const origin = request.headers.get("origin");
-    const allowedOrigins = process.env.CORS_ORIGIN?.split(",").map((o) => o.trim()) || [
-      "https://exams.jeff.az",
-    ];
+    const allowedOrigins = process.env.CORS_ORIGIN?.split(",").map((o) =>
+      o.trim(),
+    ) || ["https://exams.jeff.az"];
 
     // Allow CORS for allowed origins
     if (origin && allowedOrigins.includes(origin)) {
       response.headers.set("Access-Control-Allow-Origin", origin);
       response.headers.set("Access-Control-Allow-Credentials", "true");
-      response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, PATCH, OPTIONS");
+      response.headers.set(
+        "Access-Control-Allow-Methods",
+        "GET, POST, PUT, DELETE, PATCH, OPTIONS",
+      );
       response.headers.set(
         "Access-Control-Allow-Headers",
-        "Content-Type, Authorization, X-Requested-With"
+        "Content-Type, Authorization, X-Requested-With",
       );
     }
 
