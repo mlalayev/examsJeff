@@ -1,6 +1,8 @@
 "use client";
 
-import UserDirectoryTable, { UserDirectoryRow, DirectoryActions, DirectoryFee, DirectoryProgram } from "@/components/dashboard/UserDirectoryTable";
+import { bakuMonth } from "@/lib/student-directory-month";
+import StudentBioButton from "@/components/modals/StudentBioButton";
+import UserDirectoryTable, { UserDirectoryRow, DirectoryActions, DirectoryProgram } from "@/components/dashboard/UserDirectoryTable";
 
 import UserDetailsButton from "@/components/modals/UserDetailsButton";
 import { useEffect, useState } from "react";
@@ -54,6 +56,9 @@ export default function CreatorStudentsPage() {
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedMonth,setSelectedMonth]=useState(bakuMonth());
+  const [paymentFilter,setPaymentFilter]=useState("ALL");
+  const [historyUnavailable,setHistoryUnavailable]=useState(false);
   const [filterApproved, setFilterApproved] = useState<boolean | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
   const [showAssignModal, setShowAssignModal] = useState(false);
@@ -179,12 +184,13 @@ export default function CreatorStudentsPage() {
   useEffect(() => {
     // Optimize: fetch both in parallel
     Promise.all([fetchStudents(), fetchExams()]);
-  }, [filterApproved]);
+  }, [filterApproved, selectedMonth]);
 
   const fetchStudents = async () => {
     try {
       const params = new URLSearchParams();
       params.append("bucket", "ACTIVE");
+      params.append("month",selectedMonth);
       if (filterApproved !== null) {
         params.append("approved", filterApproved.toString());
       }
@@ -192,6 +198,7 @@ export default function CreatorStudentsPage() {
       if (res.ok) {
         const data = await res.json();
         setStudents(data.students || []);
+        setHistoryUnavailable(!!data.historyUnavailable);
       }
     } catch (error) {
       console.error("Error fetching students:", error);
@@ -381,6 +388,7 @@ export default function CreatorStudentsPage() {
   const selectedExamData = filteredExams.find(e => e.id === selectedExamId);
 
   const filteredStudents = students.filter(student => {
+    if(paymentFilter !== "ALL" && (student.currentMonth?.status === "PAID" ? "PAID" : "UNPAID") !== paymentFilter) return false;
     const matchesSearch =
       student.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       student.email.toLowerCase().includes(searchQuery.toLowerCase());
@@ -499,13 +507,18 @@ export default function CreatorStudentsPage() {
         </div>
       </div>
 
-      <UserDirectoryTable loading={loading} empty={filteredStudents.length === 0} emptyMessage="No students found">
+      <div className="mb-4 flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-4">
+        <label className="text-sm">Month <input aria-label="Student month" type="month" value={selectedMonth} max={bakuMonth()} onChange={e=>{if(e.target.value)setSelectedMonth(e.target.value);}} className="ml-2 rounded-lg border p-2"/></label>
+        <label className="text-sm">Payment <select value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} className="ml-2 rounded-lg border p-2"><option value="ALL">All payments</option><option value="PAID">Paid</option><option value="UNPAID">Unpaid</option></select></label>
+        <span className="text-sm font-medium">{students.length} students · {filteredStudents.length} shown</span>
+        {historyUnavailable && <p role="status" className="text-sm text-amber-700">History was not recorded for this month.</p>}
+      </div>
+      <UserDirectoryTable showFees={false} loading={loading} empty={filteredStudents.length === 0} emptyMessage="No students found">
         {filteredStudents.map((student) => {
 
-          return <UserDirectoryRow key={student.id} name={student.name} email={student.email}
+          return <UserDirectoryRow showFees={false} key={student.id} name={student.name} email={student.email}
             program={<DirectoryProgram program={student.program} studyTypes={student.studyTypes} lessonModes={student.lessonModes}/>} branch={student.branch?.name}
-            fee={<DirectoryFee amount={student.monthlyFee} status={student.currentMonth?.status}/>}
-            status={<>
+            status={<><span className={`rounded-full px-2 py-1 text-xs ${student.currentMonth?.status === "PAID" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{student.currentMonth?.status === "PAID" ? "Paid" : "Unpaid"}</span>
                         <span
                           className={`px-2 py-1 text-xs font-medium rounded-full ${
                             student.lessonsStopped
@@ -534,8 +547,9 @@ export default function CreatorStudentsPage() {
                           {student.coinBalance ?? 0}
                         </span>
                       </>} joined={student.createdAt}
-            actions={<DirectoryActions>
+            actions={selectedMonth < bakuMonth() ? <span className="text-xs text-slate-400">Historical record</span> : <DirectoryActions>
                           <UserDetailsButton userId={student.id} />
+                          <StudentBioButton studentId={student.id} />
                           <button
                             type="button"
                             onClick={() => setCoinModalStudent(student)}
@@ -682,10 +696,10 @@ export default function CreatorStudentsPage() {
 
       {/* Assign Exam Modal */}
       {showAssignModal && selectedStudent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div className="student-modal-overlay">
+          <div className="student-modal-panel w-full max-w-2xl">
             {/* Header */}
-            <div className="px-6 py-4 flex items-center justify-between border-b border-gray-100">
+            <div className="student-modal-header bg-slate-50">
               <div className="flex items-center gap-4">
                 <div className="w-11 h-11 rounded-xl bg-[#303380]/10 flex items-center justify-center flex-shrink-0">
                   <BookOpen className="w-5 h-5 text-[#303380]" />

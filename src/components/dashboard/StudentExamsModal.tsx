@@ -90,9 +90,9 @@ export default function StudentExamsModal({ open, onClose, student }: Props) {
       : attemptRunnerPath(attemptId, category);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col border border-gray-200">
-        <div className="px-5 py-4 flex items-center justify-between border-b border-gray-100">
+    <div className="student-modal-overlay">
+      <div className="student-modal-panel w-full max-w-4xl">
+        <div className="student-modal-header bg-slate-50">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Student exams</h2>
             <p className="text-sm text-gray-500 mt-0.5">

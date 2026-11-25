@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import BrandLogo from "@/components/BrandLogo";
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { 
@@ -10,7 +11,6 @@ import {
   LayoutDashboard,
   ChevronDown,
   LogOut,
-  GraduationCap,
   KeyRound
 } from "lucide-react";
 import UnifiedLoading from "@/components/loading/UnifiedLoading";
@@ -128,10 +128,7 @@ export default function Navbar() {
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#303380] flex items-center justify-center">
-              <GraduationCap className="w-5 h-5 text-white" />
-            </div>
-            <span className="text-lg font-bold text-gray-900">JEFF Exams</span>
+            <BrandLogo />
           </Link>
 
           {/* Right Side */}

@@ -45,3 +45,15 @@
 .exam-math-display .katex-display { margin: .35em 0; }
 .exam-math-inline { display: inline; }
 .exam-math-inline .katex { font-size: 1.08em; }
+
+/* Shared student action dialog presentation. */
+.student-modal-overlay { position: fixed; inset: 0; z-index: 80; display:flex; align-items:center; justify-content:center; padding:1rem; background:rgb(15 23 42 / .4); backdrop-filter:blur(4px); }
+.student-modal-panel { background:white; border:1px solid #e2e8f0; border-radius:1rem; box-shadow:0 25px 50px -12px rgb(15 23 42 / .25); max-height:90dvh; overflow:hidden; display:flex; flex-direction:column; }
+.student-modal-header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.5rem; border-bottom:1px solid #e2e8f0; flex-shrink:0; }
+.student-modal-header h2,.student-modal-header h3 { font-size:1.125rem; font-weight:600; color:#0f172a; }
+.student-modal-close { display:inline-flex; align-items:center; justify-content:center; padding:.5rem; border-radius:.5rem; color:#64748b; }
+.student-modal-close:hover { background:#f1f5f9; }
+.student-modal-footer { display:flex; justify-content:flex-end; gap:.75rem; padding-top:1rem; border-top:1px solid #e2e8f0; }
+
+.student-modal-header > button { padding:.5rem; border-radius:.5rem; color:#64748b; flex-shrink:0; }
+.student-modal-panel input:not([type=checkbox]), .student-modal-panel select, .student-modal-panel textarea { border-radius:.5rem; }

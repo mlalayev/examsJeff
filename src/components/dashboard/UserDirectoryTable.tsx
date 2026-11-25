@@ -33,7 +33,7 @@ export function DirectoryFee({ amount, status }: { amount?: number | string | nu
 }
 
 export function DirectoryActions({ children }: { children: ReactNode }) {
-  return <div className="flex min-w-[220px] max-w-[320px] flex-wrap items-center gap-1.5 [&>button]:inline-flex [&>button]:min-h-8 [&>button]:items-center [&>button]:gap-1.5 [&>button]:rounded-lg [&>button]:px-2.5 [&>button]:py-1.5 [&>button]:text-xs [&>button]:font-medium [&>button]:whitespace-nowrap">{children}</div>;
+  return <details className="min-w-28"><summary className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700">Actions</summary><div className="mt-2 grid min-w-40 gap-2 [&>button]:w-full [&>button]:rounded-lg [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button]:text-xs">{children}</div></details>;
 }
 
 export default function UserDirectoryTable({ children, loading, empty, showFees = true, programLabel = "Program", emptyMessage = "No users found" }: {

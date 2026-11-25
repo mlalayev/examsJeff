@@ -220,14 +220,14 @@ export default function EditAccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4"
+      className="student-modal-overlay"
       onClick={(e) => {
         if (e.target === e.currentTarget && !saving) onClose();
       }}
     >
-      <div className="bg-white w-full max-w-2xl rounded-xl shadow-2xl border border-gray-200 max-h-[92vh] overflow-hidden flex flex-col">
+      <div className="student-modal-panel w-full max-w-2xl">
         {/* Header */}
-        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="student-modal-header bg-slate-50">
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center"

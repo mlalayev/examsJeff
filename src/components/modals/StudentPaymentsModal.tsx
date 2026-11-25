@@ -156,13 +156,13 @@ export default function StudentPaymentsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="student-modal-overlay"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="bg-white w-full max-w-3xl rounded-lg shadow-xl max-h-[90vh] flex flex-col">
-        <div className="px-6 py-4 border-b flex items-center justify-between">
+      <div className="student-modal-panel w-full max-w-3xl">
+        <div className="student-modal-header bg-emerald-50">
           <div>
             <h2 className="text-lg font-medium text-gray-900">Monthly payments</h2>
             <p className="text-sm text-gray-500">{studentName}</p>
@@ -170,7 +170,7 @@ export default function StudentPaymentsModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-gray-400 hover:text-gray-600 rounded"
+            className="student-modal-close"
             aria-label="Close"
           >
             <X className="w-5 h-5" />

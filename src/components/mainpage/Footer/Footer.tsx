@@ -1,7 +1,8 @@
 'use client';
 
+import BrandLogo from "@/components/BrandLogo";
 import Link from 'next/link';
-import { GraduationCap, Mail, Phone, Facebook, Linkedin, Instagram } from 'lucide-react';
+import { Mail, Phone, Facebook, Linkedin, Instagram } from 'lucide-react';
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -13,10 +14,7 @@ export default function Footer() {
           {/* Brand Section */}
           <div className="space-y-3">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-lg bg-[#303380] flex items-center justify-center">
-                <GraduationCap className="w-5 h-5 text-white" />
-              </div>
-              <span className="text-lg font-bold text-gray-900">JEFF Exams</span>
+              <BrandLogo />
             </Link>
             <p className="text-sm text-gray-600 leading-relaxed">
               Smart mock exams platform for students and educators.
@@ -77,6 +75,19 @@ export default function Footer() {
                 >
                   <Instagram className="w-4 h-4" />
                   Instagram
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://www.tiktok.com/@jeffcolleges"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-sm text-gray-600 hover:text-[#303380] transition-colors"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 1 1-2-2.75V9.4a6.33 6.33 0 1 0 5.45 6.27V8.73A8.16 8.16 0 0 0 20.5 10V6.55a4.85 4.85 0 0 1-.91.14Z" />
+                  </svg>
+                  TikTok
                 </a>
               </li>
             </ul>

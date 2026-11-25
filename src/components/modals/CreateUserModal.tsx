@@ -20,7 +20,8 @@ type Props = {
   /** Students available to attach to a PARENT account. */
   students?: ChildOption[];
   onClose: () => void;
-  onCreated?: () => void;
+  onCreated?: (user: { id: string }) => void;
+  studentOnly?: boolean;
 };
 
 type FormState = {
@@ -80,6 +81,7 @@ export default function CreateUserModal({
   students = [],
   onClose,
   onCreated,
+  studentOnly = false,
 }: Props) {
   const [teacherRows, setTeacherRows] = useState<TeacherRow[]>([]);
   const [form, setForm] = useState<FormState>(emptyForm);
@@ -175,7 +177,7 @@ export default function CreateUserModal({
         setError(data.error || "Failed to create user");
         return;
       }
-      onCreated?.();
+      onCreated?.(data.user);
       reset();
       onClose();
     } catch {
@@ -267,6 +269,7 @@ export default function CreateUserModal({
             </Field>
             <Field label="Role">
               <select
+                disabled={studentOnly}
                 value={form.role}
                 onChange={(e) => set("role", e.target.value)}
                 className={inputCls}

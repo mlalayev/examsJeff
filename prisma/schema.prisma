@@ -8,6 +8,7 @@ datasource db {
 }
 
 model User {
+  bio StudentBio?
   partnerProfile PartnerProfile?
   partnerPlacements PartnerPlacement[] @relation("PlacedStudent")
   id                          String                @id @default(cuid())
@@ -1258,4 +1259,14 @@ model PartnerPlacement {
   student User @relation("PlacedStudent", fields: [studentId], references: [id], onDelete: Cascade)
   @@index([partnerId])
   @@index([studentId])
+}
+
+model StudentBio {
+ studentId String @id
+ notes String @default("")
+ university String @default("")
+ lastParentMeeting String?
+ updatedAt DateTime @updatedAt
+ student User @relation(fields: [studentId], references: [id], onDelete: Cascade)
+ @@map("student_bios")
 }

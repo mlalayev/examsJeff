@@ -1,0 +1,11 @@
+jest.mock("@/lib/auth-utils",()=>({requireAdmin:jest.fn()}));
+jest.mock("@/lib/prisma",()=>({prisma:{user:{findFirst:jest.fn(),count:jest.fn()},$transaction:jest.fn()}}));
+import {PUT} from "@/app/api/admin/students/[id]/bio/route";
+import {requireAdmin} from "@/lib/auth-utils";
+import {prisma} from "@/lib/prisma";
+const request=()=>new Request("http://localhost/api/admin/students/s/bio",{method:"PUT",body:JSON.stringify({notes:"",university:"",parentIds:["p"],lastParentMeeting:null})});
+const context={params:Promise.resolve({id:"s"})};
+beforeEach(()=>jest.resetAllMocks());
+test("unauthorized writes never reach database",async()=>{(requireAdmin as jest.Mock).mockRejectedValue(new Error("Unauthorized"));expect((await PUT(request(),context)).status).toBe(401);expect(prisma.$transaction).not.toHaveBeenCalled();});
+test("rejects accounts that are not parents",async()=>{(requireAdmin as jest.Mock).mockResolvedValue({});(prisma.user.findFirst as jest.Mock).mockResolvedValue({id:"s"});(prisma.user.count as jest.Mock).mockResolvedValue(0);expect((await PUT(request(),context)).status).toBe(400);expect(prisma.$transaction).not.toHaveBeenCalled();});
+test("saves bio and parent links in one transaction",async()=>{(requireAdmin as jest.Mock).mockResolvedValue({});(prisma.user.findFirst as jest.Mock).mockResolvedValue({id:"s"});(prisma.user.count as jest.Mock).mockResolvedValue(1);const tx={studentBio:{upsert:jest.fn()},parentChild:{deleteMany:jest.fn(),upsert:jest.fn()}};(prisma.$transaction as jest.Mock).mockImplementation(fn=>fn(tx));expect((await PUT(request(),context)).status).toBe(200);expect(tx.parentChild.upsert).toHaveBeenCalledWith(expect.objectContaining({create:{parentId:"p",childId:"s"}}));expect(tx.studentBio.upsert).toHaveBeenCalled();});

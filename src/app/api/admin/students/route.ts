@@ -1,12 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth-utils";
-import { studentListWhereForBucket } from "@/lib/study-types";
+import { bakuMonth, monthEndExclusive } from "@/lib/student-directory-month";
+import { resolveStudentBucket, studentListWhereForBucket } from "@/lib/study-types";
 
 export async function GET(request: Request) {
   try {
     const user = await requireAdmin();
     const { searchParams } = new URL(request.url);
+    const selectedMonth = searchParams.get("month") || bakuMonth();
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(selectedMonth) || selectedMonth > bakuMonth()) return NextResponse.json({error:"Invalid month"},{status:400});
+    const historical = selectedMonth < bakuMonth();
     const approved = searchParams.get("approved");
     const bucket = searchParams.get("bucket");
 
@@ -27,7 +31,7 @@ export async function GET(request: Request) {
       where.AND = [bucketWhere];
     }
 
-    const rows = await prisma.user.findMany({
+    let rows = await prisma.user.findMany({
       where,
       select: {
         id: true,
@@ -68,9 +72,14 @@ export async function GET(request: Request) {
       take: 5000,
     });
 
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = now.getMonth() + 1;
+    if (historical && bucket === "ACTIVE") {
+      const end = monthEndExclusive(selectedMonth);
+      const start = await prisma.$queryRaw<{started_at: Date}[]>`SELECT started_at FROM student_directory_history_start LIMIT 1`;
+      if (!start.length || start[0].started_at >= end) return NextResponse.json({students:[], historyUnavailable:true});
+      const history = await prisma.$queryRaw<{data: unknown}[]>`SELECT data FROM (SELECT DISTINCT ON (student_id) data FROM student_directory_history WHERE recorded_at < ${end} ORDER BY student_id, recorded_at DESC, id DESC) latest WHERE data IS NOT NULL`;
+      rows = history.map(h=>h.data as typeof rows[number]).filter(u=>resolveStudentBucket(u.studentProfile || {}) === "CONTINUES" && (approved === null || u.approved === (approved === "true")));
+    }
+    const [year, month] = selectedMonth.split("-").map(Number);
 
     const studentIds = rows.map((u) => u.id);
     const currentPayments =

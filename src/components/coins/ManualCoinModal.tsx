@@ -96,9 +96,9 @@ export default function ManualCoinModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
-      <div className="bg-white w-full max-w-md rounded-xl shadow-xl border border-gray-200 overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+    <div className="student-modal-overlay">
+      <div className="student-modal-panel w-full max-w-md">
+        <div className="student-modal-header bg-amber-50">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center">
               <Coins className="w-4 h-4 text-amber-700" />
@@ -112,13 +112,13 @@ export default function ManualCoinModal({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="p-1 text-gray-400 hover:text-gray-600 rounded"
+            className="student-modal-close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-4">
           <div className="rounded-lg bg-amber-50 border border-amber-100 px-3 py-2 text-sm text-amber-900">
             Current balance:{" "}
             {loadingBalance ? (
