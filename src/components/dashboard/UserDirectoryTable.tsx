@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
-import { Users } from "lucide-react";
+"use client";
+import { useState, useRef, useEffect, useId, type ReactNode } from "react";
+import {createPortal} from "react-dom";
+import { Users, MoreHorizontal } from "lucide-react";
 import { resolveStudyTypes, STUDY_TYPE_MAP, LESSON_MODE_MAP } from "@/lib/study-types";
 
 export function directoryDate(value?: string | null) {
@@ -33,17 +35,28 @@ export function DirectoryFee({ amount, status }: { amount?: number | string | nu
 }
 
 export function DirectoryActions({ children }: { children: ReactNode }) {
-  return <details className="min-w-28"><summary className="cursor-pointer rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700">Actions</summary><div className="mt-2 grid min-w-40 gap-2 [&>button]:w-full [&>button]:rounded-lg [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button]:text-xs">{children}</div></details>;
+  const [open,setOpen]=useState(false),[mounted,setMounted]=useState(false);
+  const [position,setPosition]=useState({top:0,left:0});
+  const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const id=useId();
+  const cancel=()=>{if(timer.current)clearTimeout(timer.current);};
+  const closeSoon=()=>{cancel();timer.current=setTimeout(()=>{if(!panel.current?.contains(document.activeElement))setOpen(false);},180);};
+  const show=()=>{cancel();const r=trigger.current?.getBoundingClientRect();if(r){const height=Math.min(420,window.innerHeight-24);setPosition({left:Math.max(12,Math.min(r.right-200,window.innerWidth-212)),top:r.bottom+height+8>window.innerHeight?Math.max(12,r.top-height-4):r.bottom+4});}setOpen(true);};
+  useEffect(()=>{setMounted(true);return()=>{if(timer.current)clearTimeout(timer.current);};},[]);
+  useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!panel.current?.contains(e.target as Node)&&!trigger.current?.contains(e.target as Node))setOpen(false);};const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){setOpen(false);trigger.current?.focus();}};const close=()=>setOpen(false);document.addEventListener("pointerdown",outside);document.addEventListener("keydown",key);window.addEventListener("resize",close);return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",key);window.removeEventListener("resize",close);};},[open]);
+  return <><button ref={trigger} type="button" aria-label="Actions" aria-expanded={open} aria-controls={id} onMouseEnter={show} onMouseLeave={closeSoon} onClick={()=>open?setOpen(false):show()} onKeyDown={e=>{if(e.key==="ArrowDown"){e.preventDefault();show();setTimeout(()=>panel.current?.querySelector<HTMLButtonElement>("button")?.focus(),0);}}} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-indigo-400"><MoreHorizontal size={20}/></button>
+  {mounted&&createPortal(<div ref={panel} id={id} onMouseEnter={cancel} onMouseLeave={closeSoon} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}} onClick={e=>{if((e.target as HTMLElement).closest("button:not(:disabled)"))setOpen(false);}} style={{position:"fixed",top:position.top,left:position.left,visibility:open?"visible":"hidden",pointerEvents:open?"auto":"none"}} className="directory-action-menu z-[70] grid max-h-[min(420px,calc(100dvh-24px))] w-[200px] gap-1 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl [&>button]:m-0 [&>button]:flex [&>button]:w-full [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-md [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button]:text-xs">{children}</div>,document.body)}</>;
+
 }
 
-export default function UserDirectoryTable({ children, loading, empty, showFees = true, programLabel = "Program", emptyMessage = "No users found" }: {
-  children: ReactNode; loading?: boolean; empty?: boolean; showFees?: boolean; programLabel?: string; emptyMessage?: string;
+export default function UserDirectoryTable({ children, loading, empty, showFees = true, feeLabel = "Monthly fee", programLabel = "Program", emptyMessage = "No users found" }: {
+  children: ReactNode; loading?: boolean; empty?: boolean; showFees?: boolean; feeLabel?: string; programLabel?: string; emptyMessage?: string;
 }) {
-  const headings = ['User', programLabel, 'Branch', ...(showFees ? ['Monthly fee'] : []), 'Status', 'Joined', 'Actions'];
+  const headings = ['User', programLabel, 'Branch', ...(showFees ? [feeLabel] : []), 'Status', 'Joined', 'Actions'];
   return <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
     <div className="overflow-x-auto">
       <table aria-label="User directory" aria-busy={loading || undefined} className="w-full min-w-[1000px] text-left text-sm">
-        <thead className="border-b border-slate-200 bg-slate-50"><tr>{headings.map(label => <th scope="col" key={label} className="whitespace-nowrap px-5 py-4 font-medium text-slate-600">{label}</th>)}</tr></thead>
+        <thead className="border-b border-slate-200 bg-slate-50"><tr>{headings.map(label => <th scope="col" key={label} className="whitespace-nowrap px-4 py-2.5 font-medium text-slate-600">{label}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">
           {loading ? Array.from({ length: 5 }, (_, i) => <tr key={i}>{headings.map(label => <td key={label} className="px-5 py-5"><div className="h-4 w-20 animate-pulse rounded bg-slate-100"/></td>)}</tr>) : empty ? <tr><td colSpan={headings.length} className="px-5 py-14 text-center text-slate-500"><Users className="mx-auto mb-3 h-8 w-8 text-slate-300"/>{emptyMessage}</td></tr> : children}
         </tbody>
@@ -55,13 +68,13 @@ export default function UserDirectoryTable({ children, loading, empty, showFees 
 export function UserDirectoryRow({ name, email, program, branch, fee, status, joined, actions, showFees = true }: {
   name?: string | null; email: string; program: ReactNode; branch?: string | null; fee?: ReactNode; status: ReactNode; joined?: string | null; actions: ReactNode; showFees?: boolean;
 }) {
-  const cell = "px-5 py-4 align-middle text-slate-600";
+  const cell = "px-4 py-2.5 align-middle text-slate-600";
   return <tr className="transition-colors hover:bg-slate-50/70">
     <td className={`${cell} min-w-[210px]`}><div className="font-medium text-slate-900">{name || email}</div><div className="mt-1 break-all text-xs text-slate-500">{email}</div></td>
     <td className={`${cell} min-w-[140px]`}>{program || '—'}</td>
     <td className={cell}>{branch || '—'}</td>
     {showFees && <td className={cell}>{fee || '—'}</td>}
-    <td className={cell}><div className="flex flex-col items-start gap-1.5">{status}</div></td>
+    <td className={cell}><div className="flex max-w-48 flex-wrap items-center gap-1">{status}</div></td>
     <td className={`${cell} whitespace-nowrap tabular-nums`}>{directoryDate(joined)}</td>
     <td className={cell}>{actions}</td>
   </tr>;

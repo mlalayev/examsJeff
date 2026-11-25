@@ -57,3 +57,5 @@
 
 .student-modal-header > button { padding:.5rem; border-radius:.5rem; color:#64748b; flex-shrink:0; }
 .student-modal-panel input:not([type=checkbox]), .student-modal-panel select, .student-modal-panel textarea { border-radius:.5rem; }
+
+.directory-action-menu .student-modal-overlay { visibility:visible; pointer-events:auto; }

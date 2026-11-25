@@ -755,12 +755,13 @@ export default function AdminStudentsPage() {
         <span className="text-sm font-medium">{students.length} students · {filteredStudents.length} shown</span>
         {historyUnavailable && <p role="status" className="text-sm text-amber-700">History was not recorded for this month.</p>}
       </div>
-      <UserDirectoryTable showFees={false} loading={loading} empty={filteredStudents.length === 0} emptyMessage="No students found">
+      <UserDirectoryTable feeLabel="Payment" loading={loading} empty={filteredStudents.length === 0} emptyMessage="No students found">
         {filteredStudents.map((student) => {
 
-          return <UserDirectoryRow showFees={false} key={student.id} name={student.name} email={student.email}
+          return <UserDirectoryRow key={student.id} name={student.name} email={student.email}
             program={<DirectoryProgram program={student.program} studyTypes={student.studyTypes} lessonModes={student.lessonModes}/>} branch={student.branch?.name}
-            status={<><span className={`rounded-full px-2 py-1 text-xs ${student.currentMonth?.status === "PAID" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{student.currentMonth?.status === "PAID" ? "Paid" : "Unpaid"}</span>
+            fee={<button type="button" disabled={selectedMonth < bakuMonth()} onClick={()=>setPaymentsModalStudent(student)} aria-label="View student payments" className="rounded-full text-xs font-medium disabled:cursor-default"><span className={`rounded-full px-2 py-1 text-xs ${student.currentMonth?.status === "PAID" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{student.currentMonth?.status === "PAID" ? "Paid" : "Unpaid"}</span></button>}
+            status={<>
                         {(() => {
                           const bucket = resolveStudentBucket(student);
                           const meta = STUDENT_BUCKET_MAP[bucket];
