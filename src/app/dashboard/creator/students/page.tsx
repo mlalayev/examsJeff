@@ -1,5 +1,7 @@
 "use client";
 
+import {useStudentConfirmation} from "@/hooks/useStudentConfirmation";
+import {ShieldOff} from "lucide-react";
 import { bakuMonth } from "@/lib/student-directory-month";
 import StudentBioButton from "@/components/modals/StudentBioButton";
 import UserDirectoryTable, { UserDirectoryRow, DirectoryActions, DirectoryProgram } from "@/components/dashboard/UserDirectoryTable";
@@ -56,6 +58,7 @@ export default function CreatorStudentsPage() {
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const {ask,confirmation}=useStudentConfirmation();
   const [selectedMonth,setSelectedMonth]=useState(bakuMonth());
   const [paymentFilter,setPaymentFilter]=useState("ALL");
   const [historyUnavailable,setHistoryUnavailable]=useState(false);
@@ -89,7 +92,7 @@ export default function CreatorStudentsPage() {
     const confirmMsg = nextStopped
       ? `Pause this student's lessons?\n\n${student.name || student.email}\n\nThey will move to the Paused students list.`
       : `Mark this student's lessons as CONTINUING?\n\n${student.name || student.email}`;
-    if (!confirm(confirmMsg)) return;
+    if (!await ask({title:nextStopped?"Pause lessons?":"Resume lessons?",message:confirmMsg,confirmText:nextStopped?"Yes, pause lessons":"Yes, resume lessons",type:nextStopped?"danger":"info"})) return;
 
     setLessonUpdating(student.id);
     try {
@@ -122,12 +125,7 @@ export default function CreatorStudentsPage() {
   };
 
   const handleMarkFinished = async (student: Student) => {
-    if (
-      !confirm(
-        `Mark ${student.name || student.email} as FINISHED?\n\nThey will move to the Finished students dashboard.`
-      )
-    )
-      return;
+    if (!await ask({title:"Finish course?",message:`Are you sure you want to mark ${student.name || student.email} as finished? They will move to the Finished students list.`,confirmText:"Yes, mark as finished",type:"info"})) return;
     setLessonUpdating(student.id);
     try {
       const res = await fetch(`/api/admin/users/${student.id}`, {
@@ -159,7 +157,7 @@ export default function CreatorStudentsPage() {
   };
 
   const handleDelete = async (student: Student) => {
-    if (!confirm(`Delete this student?\n\n${student.email}\n\nThis cannot be undone.`)) return;
+    if (!await ask({title:"Delete student?",message:`Are you sure you want to delete ${student.name || student.email}? This cannot be undone.`,confirmText:"Yes, delete student",type:"danger"})) return;
     setDeleting(student.id);
     try {
       const res = await fetch(`/api/admin/users/${student.id}`, { method: "DELETE" });
@@ -221,6 +219,7 @@ export default function CreatorStudentsPage() {
   };
 
   const handleApprove = async (studentId: string, approve: boolean) => {
+    if (!approve && !await ask({title:"Revoke approval?",message:"Are you sure you want to revoke this student\'s approval?",confirmText:"Yes, revoke approval",type:"warning"})) return;
     setUpdating(studentId);
     try {
       const res = await fetch(`/api/admin/students/${studentId}/approve`, {
@@ -624,8 +623,9 @@ export default function CreatorStudentsPage() {
                               <button
                                 onClick={() => handleApprove(student.id, false)}
                                 disabled={updating === student.id}
-                                className="px-2 py-1 text-xs font-medium text-orange-700 bg-orange-50 rounded hover:bg-orange-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="px-2 py-1 text-xs font-medium text-amber-700 bg-amber-50 rounded hover:bg-amber-100 inline-flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                               >
+                                <ShieldOff className="w-3 h-3" />
                                 {updating === student.id ? "Updating..." : "Revoke"}
                               </button>
                             </>
@@ -992,6 +992,7 @@ export default function CreatorStudentsPage() {
         </div>
       )}
 
+      {confirmation}
       {/* Alert Modal */}
       <AlertModal
         isOpen={alertModal.isOpen}

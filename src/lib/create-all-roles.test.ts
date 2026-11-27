@@ -1,0 +1,12 @@
+jest.mock("@/lib/auth-utils",()=>({requireAuth:jest.fn(),canCreatePartnerAccount:(r:string)=>["ADMIN","BOSS","CREATOR"].includes(r)}));
+jest.mock("@/lib/prisma",()=>({prisma:{user:{findUnique:jest.fn(),findMany:jest.fn()},$transaction:jest.fn()}}));
+jest.mock("@/lib/user-password",()=>({preparePasswordForStorage:jest.fn().mockResolvedValue({passwordHash:"hash",passwordEncrypted:"encrypted"})}));
+jest.mock("@/lib/student-enrollment",()=>{const {z}=require("zod");return {teacherAssignmentsSchema:z.array(z.any()).optional(),enrollStudent:jest.fn(),EnrollmentError:class extends Error{}};});
+import {POST as creator} from "@/app/api/creator/users/create/route";
+import {POST as shared} from "@/app/api/admin/users/create/route";
+import {requireAuth} from "./auth-utils";import {prisma} from "./prisma";
+const db=prisma as any;
+const request=(role:string)=>new Request("http://localhost/api/create",{method:"POST",body:JSON.stringify({firstName:"Test",lastName:"Account",email:"test@example.com",password:"test-password",role,branchId:"branch",childIds:["student"]})});
+beforeEach(()=>{jest.clearAllMocks();(requireAuth as jest.Mock).mockResolvedValue({role:"CREATOR"});db.user.findUnique.mockResolvedValue(null);db.user.findMany.mockResolvedValue([{id:"student"}]);db.$transaction.mockImplementation((fn:any)=>fn({user:{create:jest.fn().mockImplementation(({data}:any)=>Promise.resolve({id:"new",role:data.role,branchId:data.branchId}))}}));});
+test.each(["STUDENT","TEACHER","ADMIN","BOSS","BRANCH_ADMIN","BRANCH_BOSS","CREATOR","PARENT","PARTNER"])("creator can create %s via both forms",async role=>{expect((await creator(request(role))).status).toBe(201);expect((await shared(request(role))).status).toBe(201);});
+test.each(["ADMIN","BOSS"])("%s cannot create privileged accounts",async role=>{(requireAuth as jest.Mock).mockResolvedValue({role});expect((await shared(request("CREATOR"))).status).toBe(403);expect(db.$transaction).not.toHaveBeenCalled();});

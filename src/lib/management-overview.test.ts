@@ -1,0 +1,8 @@
+jest.mock("@/lib/auth-utils",()=>({requireBoss:jest.fn()}));
+jest.mock("@/lib/prisma",()=>({prisma:{user:{count:jest.fn(),findMany:jest.fn()},attempt:{count:jest.fn(),findMany:jest.fn()},exam:{findMany:jest.fn()}}}));
+import {GET} from "@/app/api/management-overview/route";import {requireBoss} from "./auth-utils";import {prisma} from "./prisma";
+const db=prisma as any;
+beforeEach(()=>{jest.resetAllMocks();(requireBoss as jest.Mock).mockResolvedValue({role:"CREATOR"});db.user.count.mockResolvedValue(1);db.user.findMany.mockResolvedValue([]);db.attempt.count.mockResolvedValue(1);db.attempt.findMany.mockResolvedValue([{id:"a",studentId:"s",examId:"e",submittedAt:new Date(),status:"SUBMITTED",bandOverall:null,sections:[{type:"READING",rawScore:8,maxScore:10}]}]);db.exam.findMany.mockResolvedValue([{id:"e",title:"Exam"}]);});
+test("overview keeps real scores and integer pagination",async()=>{const r=await GET(new Request("http://localhost/api/management-overview?page=1.5"));expect(r.status).toBe(200);const d=await r.json();expect(d.attempts[0].score).toBe("80%");expect(db.attempt.findMany).toHaveBeenCalledWith(expect.objectContaining({skip:5,take:5}));});
+test("disqualified scores stay invalidated",async()=>{db.attempt.findMany.mockResolvedValue([{id:"a",studentId:"s",examId:"e",status:"DISQUALIFIED",bandOverall:9,sections:[]}]);expect((await (await GET(new Request("http://localhost/api/management-overview"))).json()).attempts[0].score).toBe("Invalidated");});
+test("non-management users cannot access overview",async()=>{(requireBoss as jest.Mock).mockRejectedValue(new Error("Forbidden"));expect((await GET(new Request("http://localhost/api/management-overview"))).status).toBe(403);expect(db.user.count).not.toHaveBeenCalled();});

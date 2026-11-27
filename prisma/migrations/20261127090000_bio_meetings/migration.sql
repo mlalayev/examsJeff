@@ -1,0 +1,1 @@
+ALTER TABLE student_bios ADD COLUMN meetings JSONB NOT NULL DEFAULT '[]';

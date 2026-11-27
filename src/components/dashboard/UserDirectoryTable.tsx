@@ -1,5 +1,5 @@
 "use client";
-import { useState, useRef, useEffect, useId, type ReactNode } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useId, type ReactNode } from "react";
 import {createPortal} from "react-dom";
 import { Users, MoreHorizontal } from "lucide-react";
 import { resolveStudyTypes, STUDY_TYPE_MAP, LESSON_MODE_MAP } from "@/lib/study-types";
@@ -36,16 +36,31 @@ export function DirectoryFee({ amount, status }: { amount?: number | string | nu
 
 export function DirectoryActions({ children }: { children: ReactNode }) {
   const [open,setOpen]=useState(false),[mounted,setMounted]=useState(false);
-  const [position,setPosition]=useState({top:0,left:0});
+  const [position,setPosition]=useState({top:0,left:0,maxHeight:420});
   const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLDivElement>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const id=useId();
   const cancel=()=>{if(timer.current)clearTimeout(timer.current);};
   const closeSoon=()=>{cancel();timer.current=setTimeout(()=>{if(!panel.current?.contains(document.activeElement))setOpen(false);},180);};
-  const show=()=>{cancel();const r=trigger.current?.getBoundingClientRect();if(r){const height=Math.min(420,window.innerHeight-24);setPosition({left:Math.max(12,Math.min(r.right-200,window.innerWidth-212)),top:r.bottom+height+8>window.innerHeight?Math.max(12,r.top-height-4):r.bottom+4});}setOpen(true);};
+  const place=()=>{
+    const r=trigger.current?.getBoundingClientRect(), menu=panel.current;
+    if(!r||!menu)return;
+    const gap=4, margin=12;
+    const below=Math.max(0,window.innerHeight-r.bottom-gap-margin);
+    const above=Math.max(0,r.top-gap-margin);
+    const desired=Math.min(menu.scrollHeight+2,420);
+    const upward=below<desired && above>below;
+    const maxHeight=Math.min(420,upward?above:below);
+    const height=Math.min(desired,maxHeight);
+    const width=menu.getBoundingClientRect().width||200;
+    setPosition({left:Math.max(margin,Math.min(r.right-width,window.innerWidth-width-margin)),top:upward?r.top-gap-height:r.bottom+gap,maxHeight});
+  };
+  const show=()=>{cancel();place();setOpen(true);};
+  useLayoutEffect(()=>{if(open)place();},[open]);
+
   useEffect(()=>{setMounted(true);return()=>{if(timer.current)clearTimeout(timer.current);};},[]);
-  useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!panel.current?.contains(e.target as Node)&&!trigger.current?.contains(e.target as Node))setOpen(false);};const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){setOpen(false);trigger.current?.focus();}};const close=()=>setOpen(false);document.addEventListener("pointerdown",outside);document.addEventListener("keydown",key);window.addEventListener("resize",close);return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",key);window.removeEventListener("resize",close);};},[open]);
+  useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!panel.current?.contains(e.target as Node)&&!trigger.current?.contains(e.target as Node))setOpen(false);};const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){setOpen(false);trigger.current?.focus();}};const close=()=>setOpen(false);document.addEventListener("pointerdown",outside);document.addEventListener("keydown",key);window.addEventListener("resize",close);const scroll=(e:Event)=>{if(!(e.target instanceof Node)||!panel.current?.contains(e.target))close();};window.addEventListener("scroll",scroll,true);return()=>{document.removeEventListener("pointerdown",outside);document.removeEventListener("keydown",key);window.removeEventListener("resize",close);window.removeEventListener("scroll",scroll,true);};},[open]);
   return <><button ref={trigger} type="button" aria-label="Actions" aria-expanded={open} aria-controls={id} onMouseEnter={show} onMouseLeave={closeSoon} onClick={()=>open?setOpen(false):show()} onKeyDown={e=>{if(e.key==="ArrowDown"){e.preventDefault();show();setTimeout(()=>panel.current?.querySelector<HTMLButtonElement>("button")?.focus(),0);}}} className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-indigo-400"><MoreHorizontal size={20}/></button>
-  {mounted&&createPortal(<div ref={panel} id={id} onMouseEnter={cancel} onMouseLeave={closeSoon} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}} onClick={e=>{if((e.target as HTMLElement).closest("button:not(:disabled)"))setOpen(false);}} style={{position:"fixed",top:position.top,left:position.left,visibility:open?"visible":"hidden",pointerEvents:open?"auto":"none"}} className="directory-action-menu z-[70] grid max-h-[min(420px,calc(100dvh-24px))] w-[200px] gap-1 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl [&>button]:m-0 [&>button]:flex [&>button]:w-full [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-md [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button]:text-xs">{children}</div>,document.body)}</>;
+  {mounted&&createPortal(<div ref={panel} id={id} onMouseEnter={cancel} onMouseLeave={closeSoon} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setOpen(false);}} onClick={e=>{if((e.target as HTMLElement).closest("button:not(:disabled)"))setOpen(false);}} style={{position:"fixed",top:position.top,left:position.left,maxHeight:position.maxHeight,visibility:open?"visible":"hidden",pointerEvents:open?"auto":"none"}} className="directory-action-menu z-[70] grid max-h-[min(420px,calc(100dvh-24px))] w-[200px] gap-1 overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl [&>button]:m-0 [&>button]:flex [&>button]:w-full [&>button]:items-center [&>button]:gap-2 [&>button]:rounded-md [&>button]:px-3 [&>button]:py-2 [&>button]:text-left [&>button]:text-xs">{children}</div>,document.body)}</>;
 
 }
 

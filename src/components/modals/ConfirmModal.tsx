@@ -41,14 +41,14 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   const buttonBgMap = {
     warning: "bg-amber-600 hover:bg-amber-700",
     danger: "bg-red-600 hover:bg-red-700",
-    info: "bg-[#303380] hover:bg-[#252a6b]",
+    info: "bg-blue-600 hover:bg-blue-700",
   };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 px-4">
-      <div className="w-full max-w-md rounded-lg bg-white shadow-xl overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-md rounded-xl bg-white shadow-xl overflow-hidden">
         {/* Header */}
-        <div className="px-6 pt-6 pb-4 text-center border-b border-gray-100 relative">
+        <div className={`px-6 pt-6 pb-4 text-center border-b border-gray-100 relative ${bgMap[type]}`}>
           <div className="flex justify-center mb-3">
             <div className={`w-16 h-16 rounded-full ${bgMap[type]} flex items-center justify-center`}>
               {iconMap[type]}
@@ -68,7 +68,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
         {/* Body */}
         <div className="px-6 py-5">
-          <p className="text-sm text-gray-700 leading-relaxed">
+          <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
             {message}
           </p>
         </div>

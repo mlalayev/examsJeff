@@ -1,6 +1,7 @@
 "use client";
 
 import StudentTeachers, {assignmentPayload, type TeacherRow} from "@/components/forms/StudentTeachers";
+import {useSession} from "next-auth/react";
 import { useState } from "react";
 import { X, UserPlus, Loader2 } from "lucide-react";
 import ToggleChips from "@/components/forms/ToggleChips";
@@ -83,6 +84,8 @@ export default function CreateUserModal({
   onCreated,
   studentOnly = false,
 }: Props) {
+  const {data:session}=useSession();
+  const roleOptions=(session?.user as {role?:string})?.role === "CREATOR" ? [...ROLE_OPTIONS,...["BOSS","BRANCH_ADMIN","BRANCH_BOSS","CREATOR"].map(value=>({value,label:value.replaceAll("_"," ")}))] : ROLE_OPTIONS;
   const [teacherRows, setTeacherRows] = useState<TeacherRow[]>([]);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -274,7 +277,7 @@ export default function CreateUserModal({
                 onChange={(e) => set("role", e.target.value)}
                 className={inputCls}
               >
-                {ROLE_OPTIONS.map((r) => (
+                {roleOptions.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
                   </option>

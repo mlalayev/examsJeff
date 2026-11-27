@@ -1262,6 +1262,7 @@ model PartnerPlacement {
 }
 
 model StudentBio {
+ meetings Json @default("[]")
  studentId String @id
  notes String @default("")
  university String @default("")

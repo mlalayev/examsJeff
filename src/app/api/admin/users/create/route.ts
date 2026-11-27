@@ -10,7 +10,7 @@ const createUserSchema = z.object({
   lastName: z.string().min(2, "Last name must be at least 2 characters"),
   email: z.string().email("Invalid email address"),
   password: z.string().min(6, "Password must be at least 6 characters"),
-  role: z.enum(["STUDENT", "TEACHER", "ADMIN", "PARENT", "PARTNER"]),
+  role: z.enum(["STUDENT", "TEACHER", "ADMIN", "PARENT", "PARTNER", "BOSS", "BRANCH_ADMIN", "BRANCH_BOSS", "CREATOR"]),
   branchId: z.string().nullable(),
   approved: z.boolean().optional(),
   teacherAssignments: teacherAssignmentsSchema,
@@ -48,6 +48,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Forbidden: ADMIN, BOSS or CREATOR access required" }, { status: 403 });
     }
 
+    if (["BOSS","BRANCH_ADMIN","BRANCH_BOSS","CREATOR"].includes(validatedData.role) && callerRole !== "CREATOR") return NextResponse.json({error:"Only Creator can create this role"},{status:403});
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({
       where: { email: validatedData.email }
