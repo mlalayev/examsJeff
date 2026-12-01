@@ -1,3 +1,4 @@
+import {crmPipelineFields,validateInterest} from "@/lib/crm-pipeline";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
@@ -26,6 +27,7 @@ const optionalDate = z
   .optional();
 
 const contactSchema = z.object({
+  ...crmPipelineFields,
   firstName: z.string().trim().min(1, "First name is required"),
   lastName: z.string().trim().min(1, "Last name is required"),
   phoneNumber: z.string().trim().min(7, "Mobile number is required (min 7 digits)"),
@@ -221,6 +223,7 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const data = contactSchema.parse(body);
+    validateInterest(data.status,data.uninterestedReason);
 
     const firstContactedAt =
       data.firstContactedAt && data.firstContactedAt !== ""
@@ -228,6 +231,9 @@ export async function POST(request: Request) {
         : new Date();
 
     const baseData = {
+      monthlyBudget:data.monthlyBudget,
+      uninterestedReason:data.uninterestedReason,
+      nextFollowUpAt:data.nextFollowUpAt?new Date(data.nextFollowUpAt):null,
       firstName: data.firstName.trim(),
       lastName: data.lastName.trim(),
       phoneNumber: data.phoneNumber.trim(),

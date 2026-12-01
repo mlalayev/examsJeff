@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -38,6 +39,9 @@ type CrmContact = {
   status: CrmContactStatus;
   email: string | null;
   dateOfBirth: string | null;
+  monthlyBudget: number | null;
+  uninterestedReason: string | null;
+  nextFollowUpAt: string | null;
   notes: string | null;
   archivedAt: string | null;
   firstContactedAt: string;
@@ -54,6 +58,9 @@ type FormState = {
   email: string;
   dateOfBirth: string;
   firstContactedAt: string;
+  monthlyBudget: string;
+  uninterestedReason: string;
+  nextFollowUpAt: string;
   notes: string;
 };
 
@@ -71,6 +78,7 @@ const emptyForm: FormState = {
   email: "",
   dateOfBirth: "",
   firstContactedAt: new Date().toISOString().slice(0, 10),
+  monthlyBudget: "", uninterestedReason: "", nextFollowUpAt: "",
   notes: "",
 };
 
@@ -92,6 +100,8 @@ function statusLabel(value: CrmContactStatus) {
 }
 
 function validateForm(form: FormState): string | null {
+  if (form.status === "UNINTERESTED" && !form.uninterestedReason.trim()) return "Please enter a reason for being uninterested";
+  if (form.monthlyBudget && (!Number.isFinite(Number(form.monthlyBudget)) || Number(form.monthlyBudget) < 0)) return "Enter a valid monthly budget";
   if (!form.firstName.trim()) return "First name is required";
   if (!form.lastName.trim()) return "Last name is required";
   if (form.phoneNumber.trim().length < 7) {
@@ -241,6 +251,9 @@ export default function CrmPage() {
       email: contact.email ?? "",
       dateOfBirth: toDateInput(contact.dateOfBirth),
       firstContactedAt: toDateInput(contact.firstContactedAt || contact.createdAt),
+      monthlyBudget: contact.monthlyBudget == null ? "" : String(contact.monthlyBudget),
+      uninterestedReason: contact.uninterestedReason ?? "",
+      nextFollowUpAt: toDateInput(contact.nextFollowUpAt),
       notes: contact.notes ?? "",
     });
     setFormError("");
@@ -274,6 +287,9 @@ export default function CrmPage() {
         email: form.email.trim(),
         dateOfBirth: form.dateOfBirth,
         firstContactedAt: form.firstContactedAt,
+        monthlyBudget: form.monthlyBudget === "" ? null : Number(form.monthlyBudget),
+        uninterestedReason: form.uninterestedReason || null,
+        nextFollowUpAt: form.nextFollowUpAt || null,
         notes: form.notes,
       };
 
@@ -325,6 +341,7 @@ export default function CrmPage() {
     nextStatus: CrmContactStatus
   ) => {
     if (nextStatus === contact.status) return;
+    if (nextStatus === "UNINTERESTED") { openEdit(contact); setForm(f => ({...f, status: nextStatus})); return; }
     setStatusSavingId(contact.id);
     try {
       const res = await fetch(`/api/crm/contacts/${contact.id}`, {
@@ -407,346 +424,21 @@ export default function CrmPage() {
     return <UnifiedLoading type="spinner" variant="spinner" size="md" />;
   }
 
+  const visibleStages=statusFilter === "ALL" ? CRM_STATUS_OPTIONS : CRM_STATUS_OPTIONS.filter(o=>o.value===statusFilter);
+  const stageColors=["bg-indigo-50 text-indigo-700","bg-blue-50 text-blue-700","bg-amber-50 text-amber-700","bg-emerald-50 text-emerald-700","bg-rose-50 text-rose-700"];
+  const maxMonth=Math.max(1,...monthlySummary.map(m=>m.count));
   return (
-    <div className="max-w-[100vw] overflow-x-hidden p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            {archiveView === "archived" ? "CRM Archive" : stage === "ALL" ? "All contacts" : statusLabel(stage)}
-          </h1>
-          <p className="mt-1 text-sm text-gray-600">
-            {archiveView === "archived"
-              ? "Archived inquiries. History is preserved — restore anytime."
-              : "Track inquiries by interest, stage, and first-contact date."}
-          </p>
-        </div>
-        {archiveView === "active" ? (
-          <button
-            onClick={openCreate}
-            className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#303380] px-4 py-2 text-sm font-medium text-white hover:bg-[#252a6b]"
-          >
-            <Plus className="h-4 w-4" />
-            Add contact
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => router.push("/dashboard/crm")}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            ← Active contacts
-          </button>
-        )}
-      </div>
-
-      {/* Monthly inquiry summary */}
-      <div className="mb-6 rounded-xl border border-gray-200 bg-white p-4">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-gray-900">
-            Monthly inquiries ({summaryYear})
-          </h2>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setSummaryYear((y) => y - 1)}
-              className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100"
-              title="Previous year"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <select
-              value={summaryYear}
-              onChange={(e) => setSummaryYear(Number(e.target.value))}
-              className="rounded-lg border border-gray-300 px-2 py-1 text-sm"
-            >
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setSummaryYear((y) => y + 1)}
-              className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100"
-              title="Next year"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-        <div className="mb-2 text-xs text-gray-500">
-          Total: <span className="font-medium text-gray-800">{summaryTotal}</span>{" "}
-          (includes archived; based on When First Contacted)
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-          {MONTH_NAMES.map((name, idx) => {
-            const count = monthlySummary.find((m) => m.month === idx + 1)?.count ?? 0;
-            const selected =
-              filterYear === summaryYear && filterMonth === idx + 1;
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => {
-                  setFilterYear(summaryYear);
-                  setFilterMonth(idx + 1);
-                }}
-                className={`rounded-lg border px-3 py-2 text-left text-sm transition ${
-                  selected
-                    ? "border-[#303380] bg-[#303380]/5"
-                    : "border-gray-100 bg-gray-50 hover:border-gray-200"
-                }`}
-              >
-                <div className="text-xs text-gray-500">{name}</div>
-                <div className="font-semibold text-gray-900">{count}</div>
-              </button>
-            );
-          })}
-        </div>
-        {(filterYear !== "ALL" || filterMonth !== "ALL") && (
-          <button
-            type="button"
-            onClick={() => {
-              setFilterYear("ALL");
-              setFilterMonth("ALL");
-            }}
-            className="mt-3 text-xs font-medium text-[#303380] hover:underline"
-          >
-            Clear month filter
-          </button>
-        )}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="text-gray-500">Showing:</span>
-          <span className="font-medium text-gray-900">{contacts.length}</span>
-        </div>
-        {stats.map((stat) => (
-          <div key={stat.value} className="flex items-center gap-2">
-            <span className="text-gray-500">{stat.label}:</span>
-            <span className="font-medium text-gray-900">{stat.count}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="mb-4 flex flex-col gap-3">
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className="relative max-w-md flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && load()}
-              placeholder="Search name, phone, email, interest, notes…"
-              className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-[#303380] focus:ring-2 focus:ring-[#303380]/30"
-            />
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#303380]"
-          >
-            <option value="ALL">All stages</option>
-            {CRM_STATUS_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={reasonFilter}
-            onChange={(e) => setReasonFilter(e.target.value)}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#303380]"
-          >
-            <option value="ALL">All interests</option>
-            {CRM_CONTACT_REASONS.map((item) => (
-              <option key={item.id} value={item.label}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-          <button
-            onClick={load}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Search
-          </button>
-        </div>
-      </div>
-
-      {loadError && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {loadError}
-        </div>
-      )}
-
-      <div className="overflow-hidden rounded-lg border border-gray-200 bg-white">
-        {loading ? (
-          <div className="py-16 text-center text-sm text-gray-500">Loading…</div>
-        ) : contacts.length === 0 ? (
-          <div className="py-16 text-center text-gray-500">
-            <Users className="mx-auto mb-2 h-8 w-8 text-gray-300" />
-            <p>
-              {archiveView === "archived"
-                ? "No archived contacts"
-                : "No contacts yet"}
-            </p>
-            {archiveView === "active" && (
-              <button
-                onClick={openCreate}
-                className="mt-3 text-sm font-medium text-[#303380] hover:underline"
-              >
-                Add your first contact
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[1100px] text-sm">
-              <thead className="border-b border-gray-200 bg-gray-50">
-                <tr>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    Contact
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    Mobile
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    Interest
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    Stage
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    When First Contacted
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    Email
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    Notes
-                  </th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-700">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {contacts.map((contact) => (
-                  <tr key={contact.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gray-100 text-xs font-medium text-gray-600">
-                          {initials(contact.name)}
-                        </div>
-                        <div>
-                          <div className="font-medium text-gray-900">
-                            {contact.name}
-                          </div>
-                          {contact.createdBy && (
-                            <div className="text-xs text-gray-500">
-                              by {contact.createdBy.name}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      <span className="inline-flex items-center gap-1">
-                        <Phone className="h-3.5 w-3.5 text-gray-400" />
-                        {contact.phoneNumber}
-                      </span>
-                    </td>
-                    <td className="max-w-[180px] px-4 py-3 text-gray-600">
-                      {contact.contactReasonLabel ||
-                        catalogLabel(contact.contactReason)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={contact.status}
-                        disabled={statusSavingId === contact.id}
-                        onChange={(e) =>
-                          updateContactStatus(
-                            contact,
-                            e.target.value as CrmContactStatus
-                          )
-                        }
-                        className="rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 outline-none focus:border-[#303380] disabled:opacity-50"
-                        aria-label={`${contact.name} stage`}
-                      >
-                        {CRM_STATUS_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar className="h-3.5 w-3.5 text-gray-400" />
-                        {new Date(
-                          contact.firstContactedAt || contact.createdAt
-                        ).toLocaleDateString()}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-gray-600">
-                      {contact.email ? (
-                        <span className="inline-flex items-center gap-1">
-                          <Mail className="h-3.5 w-3.5 text-gray-400" />
-                          {contact.email}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="max-w-[200px] truncate px-4 py-3 text-gray-500">
-                      {contact.notes ? (
-                        <span className="inline-flex items-center gap-1">
-                          <StickyNote className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          {contact.notes}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => openEdit(contact)}
-                          className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                          title="Edit"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        {archiveView === "archived" ? (
-                          <button
-                            onClick={() => setArchived(contact, false)}
-                            className="rounded-md p-1.5 text-emerald-600 hover:bg-emerald-50"
-                            title="Restore"
-                          >
-                            <ArchiveRestore className="h-4 w-4" />
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => setArchived(contact, true)}
-                            className="rounded-md p-1.5 text-gray-400 hover:bg-amber-50 hover:text-amber-700"
-                            title="Archive"
-                          >
-                            <Archive className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+    <div className="min-h-screen min-w-0 bg-slate-50 p-4 sm:p-6 lg:p-8 text-slate-900">
+      <header className="mb-4 flex flex-wrap items-center gap-3"><div className="mr-auto"><p className="text-sm text-slate-500">JEFF · Relationships</p><h1 className="mt-1 text-2xl font-semibold">{archiveView==="archived"?"CRM Archive":stage==="ALL"?"CRM dashboard":statusLabel(stage)}</h1></div><Link href="/dashboard/crm/archive" className="rounded-xl bg-white px-4 py-2.5 text-sm">Archive</Link><button onClick={openCreate} className="flex items-center gap-2 rounded-xl bg-[#303380] hover:bg-[#252a6b] px-4 py-3 text-sm text-white shadow-sm"><Plus size={16}/>Add contact</button></header>
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white shadow-sm p-3"><Search size={18} className="ml-1 text-slate-500"/><input aria-label="Search contacts" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search contact" className="min-w-40 flex-1 bg-transparent text-sm outline-none"/><select aria-label="Filter stage" value={statusFilter} onChange={e=>{const value=e.target.value;router.push(value==="ALL"?"/dashboard/crm":`/dashboard/crm/stages/${value}`);}} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"><option value="ALL">All stages</option>{CRM_STATUS_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select><select aria-label="Filter interest" value={reasonFilter} onChange={e=>setReasonFilter(e.target.value)} className="max-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"><option value="ALL">All interests</option>{CRM_CONTACT_REASONS.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select></div>
+      {stage==="ALL"&&archiveView==="active"&&<div className="mb-6 grid gap-3 lg:grid-cols-[1fr_1fr_.65fr]">
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4"><div className="flex items-center justify-between"><h2 className="text-sm font-medium">New contacts</h2><select aria-label="Chart year" value={summaryYear} onChange={e=>setSummaryYear(Number(e.target.value))} className="bg-transparent text-xs">{Array.from({length:6},(_,i)=>new Date().getFullYear()-i).map(y=><option key={y}>{y}</option>)}</select></div><div className="mt-5 flex h-32 items-end gap-1.5" role="img" aria-label={`Monthly contacts in ${summaryYear}, total ${summaryTotal}`}>{Array.from({length:12},(_,i)=>{const count=monthlySummary.find(m=>m.month===i+1)?.count||0;return <div key={i} className="flex h-full min-w-0 flex-1 flex-col justify-end items-center gap-2"><span title={`${MONTH_NAMES[i]}: ${count}`} style={{height:`${Math.max(2,count/maxMonth*100)}%`}} className="w-full rounded-t bg-[#303380]"/><span className="text-[10px] text-slate-500">{MONTH_NAMES[i]?.slice(0,1)}</span></div>})}</div><p className="mt-2 text-xs text-slate-500">First contacts · includes archived contacts</p></section>
+        <section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4"><h2 className="text-sm font-medium">Contact activity</h2><p className="mt-1 text-xs text-slate-500">Last 28 days · current filters</p><div className="mt-5 grid grid-cols-7 gap-2">{Array.from({length:28},(_,i)=>{const date=new Date();date.setDate(date.getDate()-27+i);const key=date.toLocaleDateString("en-CA",{timeZone:"Asia/Baku"});const count=contacts.filter(c=>new Date(c.firstContactedAt).toLocaleDateString("en-CA",{timeZone:"Asia/Baku"})===key).length;return <div key={i} title={`${key}: ${count} contacts`} aria-label={`${key}: ${count} contacts`} className={`h-6 rounded ${count>2?"bg-[#303380]":count?"bg-indigo-200":"bg-slate-100"}`}/>})}</div></section>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1"><section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4"><h2 className="text-sm">Open contacts</h2><p className="mt-3 text-3xl font-semibold tabular-nums">{contacts.filter(c=>c.status!=="ENROLLED"&&c.status!=="UNINTERESTED").length}</p></section><section className="rounded-xl border border-slate-200 bg-white shadow-sm p-4"><h2 className="text-sm">Joined classes</h2><p className="mt-3 text-3xl font-semibold tabular-nums">{contacts.filter(c=>c.status==="ENROLLED").length}</p></section></div>
+      </div>}
+      {loadError&&<p role="alert" className="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{loadError}</p>}
+      {loading?<p role="status" className="py-12 text-center text-slate-500">Loading contacts...</p>:!loadError&&<div className={`grid items-start gap-4 ${visibleStages.length>1?"md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5":"grid-cols-1"}`}>
+      {visibleStages.map(option=>{const index=CRM_STATUS_OPTIONS.findIndex(o=>o.value===option.value);const rows=contacts.filter(c=>c.status===option.value);return <section key={option.value} className="min-w-0"><header className="mb-3 flex items-center gap-2"><Link href={`/dashboard/crm/stages/${option.value}`} className="text-sm font-medium">{option.label}</Link><span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-[#303380] px-1.5 text-xs text-white">{rows.length}</span></header><div className={visibleStages.length===1?"grid gap-3 md:grid-cols-2 xl:grid-cols-3":"space-y-3"}>{rows.map(contact=><article key={contact.id} className={`rounded-xl border border-slate-200 p-4 shadow-sm transition-shadow hover:shadow-md bg-white`}><div className="mb-3 flex items-center justify-between gap-2"><span className={`rounded-md px-2 py-1 text-xs font-medium ${stageColors[index]}`}>{option.label}</span><button aria-label={`Edit ${contact.name}`} onClick={()=>openEdit(contact)} className="rounded-md px-2 text-lg leading-none hover:bg-slate-100">···</button></div><button onClick={()=>openEdit(contact)} className="text-left text-sm font-semibold hover:underline">{contact.name}</button><p className="mt-2 text-xs leading-5 text-slate-600">{contact.contactReasonLabel||catalogLabel(contact.contactReason)}</p><p className="mt-2 text-xs font-medium text-[#303380]">Monthly budget: {contact.monthlyBudget == null ? "Not specified" : `${contact.monthlyBudget.toFixed(2)} AZN`}</p>{contact.nextFollowUpAt&&<p className="mt-2 text-xs text-slate-500">Follow-up: {toDateInput(contact.nextFollowUpAt)}</p>}{contact.status==="UNINTERESTED"&&<p className="mt-2 text-xs text-rose-700">{contact.uninterestedReason}</p>}{(contact.status==="WRITTEN"||contact.status==="UNINTERESTED")&&<button disabled={statusSavingId===contact.id} onClick={()=>updateContactStatus(contact,"CONSULTATION_BOOKED")} className="mt-3 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700">Interested → Consultation booked</button>}{contact.notes&&<p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs leading-5 text-slate-500">{contact.notes}</p>}<div className="mt-4 flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-[#303380] text-xs font-semibold">{initials(contact.createdBy?.name||contact.name)}</span><div className="min-w-0"><p className="truncate text-xs">{contact.createdBy?.name||"Unassigned"}</p><p className="text-xs text-slate-400">Contact owner</p></div></div><div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-600"><span className="flex items-center gap-1"><Calendar size={13}/>{new Date(contact.firstContactedAt).toLocaleDateString("en-GB",{day:"numeric",month:"short",timeZone:"Asia/Baku"})}</span><a aria-label={`Call ${contact.name}`} href={`tel:${contact.phoneNumber}`}><Phone size={14}/></a>{contact.email&&<a aria-label={`Email ${contact.name}`} href={`mailto:${contact.email}`}><Mail size={14}/></a>}<button aria-label={archiveView==="archived"?"Restore contact":"Archive contact"} onClick={()=>setArchived(contact,archiveView!=="archived")}><Archive size={14}/></button></div><select aria-label={`Stage for ${contact.name}`} disabled={statusSavingId===contact.id} value={contact.status} onChange={e=>updateContactStatus(contact,e.target.value as CrmContactStatus)} className="mt-3 w-full rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">{CRM_STATUS_OPTIONS.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></article>)}{!rows.length&&<div className="rounded-xl border border-dashed border-slate-300/70 p-6 text-center text-xs text-slate-500">No contacts in this stage</div>}</div></section>})}</div>}
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -894,6 +586,11 @@ export default function CrmPage() {
                 </FormField>
               </div>
 
+              <div className="grid grid-cols-2 gap-4">
+                <FormField label="Monthly budget (AZN)"><input type="number" min="0" max="1000000" step="0.01" value={form.monthlyBudget} onChange={e=>setForm({...form,monthlyBudget:e.target.value})} className={inputClass}/></FormField>
+                <FormField label="Next follow-up"><input type="date" value={form.nextFollowUpAt} onChange={e=>setForm({...form,nextFollowUpAt:e.target.value})} className={inputClass}/></FormField>
+              </div>
+              {form.status === "UNINTERESTED" && <FormField label="Uninterested reason *"><textarea value={form.uninterestedReason} onChange={e=>setForm({...form,uninterestedReason:e.target.value})} className={inputClass} rows={3}/></FormField>}
               <FormField label="Notes">
                 <textarea
                   value={form.notes}

@@ -1183,6 +1183,7 @@ model DailyReport {
 }
 
 enum CrmContactStatus {
+  UNINTERESTED
   WRITTEN
   CONSULTATION_BOOKED
   TRIAL_ATTENDED
@@ -1191,6 +1192,10 @@ enum CrmContactStatus {
 
 // CRM contacts — people outreach is tracked for (e.g. Sunday Examiner registration).
 model CrmContact {
+  studentId String? @unique
+  monthlyBudget Decimal? @db.Decimal(10, 2)
+  uninterestedReason String?
+  nextFollowUpAt DateTime?
   id            String           @id @default(cuid())
   firstName     String
   lastName      String

@@ -1,0 +1,3 @@
+ALTER TYPE "CrmContactStatus" ADD VALUE IF NOT EXISTS 'UNINTERESTED';
+ALTER TABLE crm_contacts ADD COLUMN IF NOT EXISTS "studentId" TEXT, ADD COLUMN IF NOT EXISTS "monthlyBudget" DECIMAL(10,2), ADD COLUMN IF NOT EXISTS "uninterestedReason" TEXT, ADD COLUMN IF NOT EXISTS "nextFollowUpAt" TIMESTAMP(3);
+CREATE UNIQUE INDEX IF NOT EXISTS "crm_contacts_studentId_key" ON crm_contacts("studentId");

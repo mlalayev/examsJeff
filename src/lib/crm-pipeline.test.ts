@@ -1,0 +1,11 @@
+import {z} from "zod";
+import {crmPipelineFields,validateInterest} from "./crm-pipeline";
+import {syncPlacementContact} from "./crm-placement";
+const schema=z.object(crmPipelineFields);
+test("budget is optional, monthly nonnegative currency",()=>{expect(schema.parse({monthlyBudget:250}).monthlyBudget).toBe(250);expect(schema.parse({monthlyBudget:null}).monthlyBudget).toBeNull();expect(()=>schema.parse({monthlyBudget:-1})).toThrow();expect(()=>schema.parse({monthlyBudget:Infinity})).toThrow()});
+test("uninterested requires a meaningful reason",()=>{expect(()=>validateInterest("UNINTERESTED","  ")).toThrow();expect(()=>validateInterest("UNINTERESTED","Schedule conflict")).not.toThrow();expect(()=>validateInterest("CONSULTATION_BOOKED",null)).not.toThrow()});
+const student={id:"candidate",firstName:"Test",lastName:"User",email:"test@example.com"};
+function transaction(existing:any=null,matches:any[]=[]){return {$executeRaw:jest.fn(),studentProfile:{findUnique:jest.fn().mockResolvedValue({phoneNumber:"12345678",dateOfBirth:null})},crmContact:{findUnique:jest.fn().mockResolvedValue(existing),findMany:jest.fn().mockResolvedValue(matches),update:jest.fn().mockResolvedValue(existing),create:jest.fn()}}}
+test("repeat placement assignment keeps notes, budget, archive and identity",async()=>{const tx=transaction({id:"crm",notes:"keep",monthlyBudget:150,archivedAt:new Date()});await syncPlacementContact(tx as any,student,"staff");expect(tx.crmContact.update).toHaveBeenCalledWith({where:{id:"crm"},data:{studentId:"candidate",status:"CONSULTATION_BOOKED"}});expect(tx.crmContact.create).not.toHaveBeenCalled()});
+test("unique legacy email contact is linked without replacing its data",async()=>{const tx=transaction(null,[{id:"legacy"}]);await syncPlacementContact(tx as any,student,"staff");expect(tx.crmContact.update.mock.calls[0][0].where.id).toBe("legacy")});
+test("ambiguous contacts remain untouched",async()=>{const tx=transaction(null,[{id:"a"},{id:"b"}]);await syncPlacementContact(tx as any,student,"staff");expect(tx.crmContact.update).not.toHaveBeenCalled();expect(tx.crmContact.create.mock.calls[0][0].data).toMatchObject({studentId:"candidate",status:"CONSULTATION_BOOKED"})});

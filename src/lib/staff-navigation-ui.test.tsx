@@ -4,8 +4,9 @@ import { createRoot, Root } from 'react-dom/client';
 import StaffNav from '@/components/dashboard/nav/StaffNav';
 import CollapsibleNavSection from '@/components/dashboard/nav/CollapsibleNavSection';
 import { Users } from 'lucide-react';
+const mockPush=jest.fn();
 let pathname = '/dashboard/admin/students';
-jest.mock('next/navigation', () => ({ usePathname: () => pathname }));
+jest.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter:()=>({push:mockPush}) }));
 jest.mock('next/link', () => ({ __esModule: true, default: ({ prefetch, ...props }: any) => <a {...props}/> }));
 let host: HTMLDivElement, root: Root;
 beforeEach(() => {
@@ -48,3 +49,5 @@ test('nested links share the section winner and retain detail-page matching', as
   expect(active).toHaveLength(1);
   expect(active[0].textContent).toBe('Child');
 });
+
+test('CRM heading opens its overview',async()=>{await act(async()=>root.render(<StaffNav role="CREATOR"/>));const button=Array.from(host.querySelectorAll('button')).find(b=>b.textContent==='CRM')!;await act(async()=>button.click());expect(mockPush).toHaveBeenCalledWith('/dashboard/crm');});

@@ -1,3 +1,4 @@
+import {crmPipelineFields,validateInterest} from "@/lib/crm-pipeline";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -27,6 +28,7 @@ const optionalDate = z
   .nullable();
 
 const updateSchema = z.object({
+  ...crmPipelineFields,
   firstName: z.string().trim().min(1, "First name is required").optional(),
   lastName: z.string().trim().min(1, "Last name is required").optional(),
   phoneNumber: z
@@ -85,10 +87,14 @@ export async function PATCH(request: Request, context: RouteContext) {
     const contact = await withCrmSchema(async () => {
       const existing = await prisma.crmContact.findUnique({ where: { id } });
       if (!existing) return null;
+      validateInterest(data.status ?? existing.status,data.uninterestedReason === undefined ? existing.uninterestedReason : data.uninterestedReason);
 
       return prisma.crmContact.update({
         where: { id },
         data: {
+          ...(data.monthlyBudget!==undefined&&{monthlyBudget:data.monthlyBudget}),
+          ...(data.uninterestedReason!==undefined&&{uninterestedReason:data.uninterestedReason}),
+          ...(data.nextFollowUpAt!==undefined&&{nextFollowUpAt:data.nextFollowUpAt?new Date(data.nextFollowUpAt):null}),
           ...(data.firstName !== undefined && {
             firstName: data.firstName.trim(),
           }),

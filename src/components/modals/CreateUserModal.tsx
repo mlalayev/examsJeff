@@ -166,6 +166,9 @@ export default function CreateUserModal({
           studyStatus: form.studyStatus,
         };
       }
+      if (form.role === "TEACHER") {
+        payload.teacherProfile = {phoneNumber:form.phoneNumber, dateOfBirth:form.dateOfBirth || null};
+      }
       if (form.role === "PARENT") {
         payload.childIds = form.childIds;
       }
@@ -302,6 +305,7 @@ export default function CreateUserModal({
 
           {form.role === "STUDENT" && <StudentTeachers branchId={form.branchId} rows={teacherRows} onChange={setTeacherRows} />}
                     {/* Student details */}
+          {form.role === "TEACHER" && <div className="mt-5 border-t border-gray-100 pt-5"><h3 className="mb-3 text-sm font-semibold text-gray-900">Teacher details</h3><div className="grid grid-cols-1 gap-4 sm:grid-cols-2"><Field label="Phone number"><input type="tel" value={form.phoneNumber} onChange={e=>set("phoneNumber",e.target.value)} className={inputCls}/></Field><Field label="Date of birth"><input type="date" value={form.dateOfBirth} onChange={e=>set("dateOfBirth",e.target.value)} className={inputCls}/></Field></div></div>}
           {isStudent && (
             <div className="mt-5 pt-5 border-t border-gray-100">
               <h3 className="text-sm font-semibold text-gray-900 mb-3">Student details</h3>

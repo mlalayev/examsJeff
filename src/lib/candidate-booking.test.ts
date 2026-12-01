@@ -1,0 +1,15 @@
+import {POST} from "@/app/api/bookings/route";
+import {prisma} from "@/lib/prisma";
+import {syncPlacementContact} from "@/lib/crm-placement";
+jest.mock("@/lib/prisma",()=>({prisma:{user:{findUnique:jest.fn()},exam:{findUnique:jest.fn()},attempt:{findFirst:jest.fn()},$transaction:jest.fn()}}));
+jest.mock("@/lib/auth-utils",()=>({requireAdminOrBoss:jest.fn().mockResolvedValue({id:"staff",role:"CREATOR"}),requireBranchAdminOrBoss:jest.fn(),assertSameBranchOrBoss:jest.fn()}));
+jest.mock("@/lib/crm-schema",()=>({ensureCrmContactsSchema:jest.fn()}));
+jest.mock("@/lib/crm-placement",()=>({syncPlacementContact:jest.fn()}));
+const candidate={id:"candidate",role:"STUDENT",studentKind:"EXAM_TAKER",firstName:"Test",lastName:"User",email:"test@example.com",branchId:null};
+const tx={booking:{create:jest.fn()}};
+beforeEach(()=>{jest.clearAllMocks();(prisma.user.findUnique as jest.Mock).mockResolvedValue(candidate);(prisma.exam.findUnique as jest.Mock).mockResolvedValue({id:"exam",category:"PLACEMENT",isActive:true,sections:[{type:"READING"}]});(prisma.attempt.findFirst as jest.Mock).mockResolvedValue(null);tx.booking.create.mockResolvedValue({id:"booking",student:candidate,teacher:null});(prisma.$transaction as jest.Mock).mockImplementation(fn=>fn(tx));(syncPlacementContact as jest.Mock).mockResolvedValue({})});
+const request=()=>new Request("http://localhost/api/bookings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({studentId:"candidate",examId:"exam"})});
+test("candidate receives placement exam without regular enrollment",async()=>{const response=await POST(request());expect(response.status).toBe(201);expect(tx.booking.create.mock.calls[0][0].data.studentId).toBe("candidate");expect(syncPlacementContact).toHaveBeenCalledWith(tx,candidate,"staff")});
+test("ordinary exams do not move CRM contacts",async()=>{(prisma.exam.findUnique as jest.Mock).mockResolvedValue({id:"exam",category:"IELTS",isActive:true,sections:[{type:"READING"}]});expect((await POST(request())).status).toBe(201);expect(syncPlacementContact).not.toHaveBeenCalled()});
+test("CRM failure rejects the booking transaction",async()=>{const log=jest.spyOn(console,"error").mockImplementation(()=>{});(syncPlacementContact as jest.Mock).mockRejectedValue(new Error("CRM failure"));expect((await POST(request())).status).toBe(500);expect(prisma.$transaction).toHaveBeenCalledTimes(1);log.mockRestore()});
+test("invalid assignment input is rejected",async()=>{const r=await POST(new Request("http://localhost/api/bookings",{method:"POST",body:JSON.stringify({studentId:""})}));expect(r.status).toBe(400);expect(tx.booking.create).not.toHaveBeenCalled()});

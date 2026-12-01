@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminOrBoss, assertSameBranchOrBoss } from "@/lib/auth-utils";
+import { ensureCrmContactsSchema } from "@/lib/crm-schema";
+import { syncPlacementContact } from "@/lib/crm-placement";
 import { z } from "zod";
 
 const bulkBookingSchema = z.object({
@@ -46,7 +48,7 @@ export async function POST(request: Request) {
     const classData = await prisma.class.findUnique({
       where: { id: validatedData.classId },
       include: {
-        students: {
+        classStudents: {
           where: {
             studentId: { in: validatedData.studentIds }
           }
@@ -62,9 +64,11 @@ export async function POST(request: Request) {
     const userBranchId = (user as any).branchId ?? null;
     const students = await prisma.user.findMany({
       where: { id: { in: validatedData.studentIds }, role: "STUDENT" },
-      select: { id: true, branchId: true }
+      select: { id: true, branchId: true, firstName:true,lastName:true,email:true }
     });
     
+    if (students.length !== new Set(validatedData.studentIds).size || classData.classStudents.length !== new Set(validatedData.studentIds).size) return NextResponse.json({error:"Select students enrolled in this class"},{status:400});
+    if (!examSections.length) return NextResponse.json({error:"Exam has no sections"},{status:400});
     for (const student of students) {
       if (student.branchId) {
         assertSameBranchOrBoss(user, student.branchId);
@@ -88,13 +92,13 @@ export async function POST(request: Request) {
         }
       },
       include: {
-        student: { select: { name: true, email: true } }
+        student: { select: { firstName: true, lastName: true, email: true } }
       }
     });
     
     if (conflicts.length > 0) {
       const conflictDetails = conflicts.map(c => ({
-        student: c.student.name || c.student.email,
+        student: [c.student.firstName,c.student.lastName].filter(Boolean).join(" ") || c.student.email,
         startAt: c.startAt,
         status: c.status,
       }));
@@ -106,10 +110,12 @@ export async function POST(request: Request) {
     }
     
     // Create bookings for all students
-    const bookings = await Promise.all(
-      validatedData.studentIds.map(studentId => {
+    if (exam.category === "PLACEMENT") await ensureCrmContactsSchema();
+    const bookings = await prisma.$transaction(async tx => {
+      const results = [];
+      for (const studentId of [...new Set(validatedData.studentIds)].sort()) {
         const student = students.find(s => s.id === studentId);
-        return prisma.booking.create({
+        const booking = await tx.booking.create({
           data: {
             studentId,
             teacherId: null, // Admin-assigned exams don't need a teacher
@@ -120,12 +126,15 @@ export async function POST(request: Request) {
             branchId: userBranchId ?? student?.branchId ?? null,
           },
           include: {
-            student: { select: { id: true, name: true, email: true } },
+            student: { select: { id: true, firstName: true, lastName: true, email: true } },
             exam: { select: { id: true, title: true } }
           }
         });
-      })
-    );
+        if (exam.category === "PLACEMENT" && student) await syncPlacementContact(tx,student,user.id);
+        results.push(booking);
+      }
+      return results;
+    });
     
     return NextResponse.json({
       success: true,

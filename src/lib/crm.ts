@@ -6,6 +6,7 @@ export const CRM_STATUSES = [
   "CONSULTATION_BOOKED",
   "TRIAL_ATTENDED",
   "ENROLLED",
+  "UNINTERESTED",
 ] as const;
 
 export type CrmContactStatus = (typeof CRM_STATUSES)[number];
@@ -13,10 +14,11 @@ export type CrmContactStatus = (typeof CRM_STATUSES)[number];
 export const crmStatusSchema = z.enum(CRM_STATUSES);
 
 export const CRM_STATUS_OPTIONS: Array<{ value: CrmContactStatus; label: string }> = [
-  { value: "WRITTEN", label: "New inquiry" },
+  { value: "WRITTEN", label: "New inquiry · Considering" },
   { value: "CONSULTATION_BOOKED", label: "Consultation Booked" },
   { value: "TRIAL_ATTENDED", label: "Attended trial lesson" },
   { value: "ENROLLED", label: "Joined classes" },
+  { value: "UNINTERESTED", label: "Uninterested" },
 ];
 
 export const createdBySelect = {
@@ -29,6 +31,10 @@ export const createdBySelect = {
 } as const;
 
 export function mapCrmContact(row: {
+  monthlyBudget?: unknown;
+  uninterestedReason?: string | null;
+  nextFollowUpAt?: Date | null;
+  studentId?: string | null;
   id: string;
   firstName: string;
   lastName: string;
@@ -50,6 +56,10 @@ export function mapCrmContact(row: {
   } | null;
 }) {
   return {
+    monthlyBudget:row.monthlyBudget == null ? null : Number(row.monthlyBudget),
+    uninterestedReason:row.uninterestedReason ?? null,
+    nextFollowUpAt:row.nextFollowUpAt?.toISOString() ?? null,
+    studentId:row.studentId ?? null,
     id: row.id,
     firstName: row.firstName,
     lastName: row.lastName,

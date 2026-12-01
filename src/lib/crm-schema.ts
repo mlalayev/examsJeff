@@ -29,6 +29,7 @@ BEGIN
 END $$;
 `);
 
+    await prisma.$executeRawUnsafe(`ALTER TYPE "CrmContactStatus" ADD VALUE IF NOT EXISTS 'UNINTERESTED'`);
     // Rename legacy enum value if present (preserves existing row values)
     await prisma.$executeRawUnsafe(`
 DO $$
@@ -88,6 +89,9 @@ CREATE TABLE IF NOT EXISTS "crm_contacts" (
     CONSTRAINT "crm_contacts_pkey" PRIMARY KEY ("id")
 );
 `);
+    await prisma.$executeRawUnsafe(`ALTER TABLE crm_contacts ADD COLUMN IF NOT EXISTS "studentId" TEXT, ADD COLUMN IF NOT EXISTS "monthlyBudget" DECIMAL(10,2), ADD COLUMN IF NOT EXISTS "uninterestedReason" TEXT, ADD COLUMN IF NOT EXISTS "nextFollowUpAt" TIMESTAMP(3)`);
+    await prisma.$executeRawUnsafe(`CREATE UNIQUE INDEX IF NOT EXISTS "crm_contacts_studentId_key" ON crm_contacts("studentId")`);
+
 
     await prisma.$executeRawUnsafe(
       `ALTER TABLE "crm_contacts" ADD COLUMN IF NOT EXISTS "archivedAt" TIMESTAMP(3)`

@@ -6,6 +6,8 @@ import { bakuMonth } from "@/lib/student-directory-month";
 import StudentBioButton from "@/components/modals/StudentBioButton";
 import UserDirectoryTable, { UserDirectoryRow, DirectoryActions, DirectoryProgram } from "@/components/dashboard/UserDirectoryTable";
 
+import EditAccountModal from "@/components/modals/EditAccountModal";
+import { Pencil } from "lucide-react";
 import UserDetailsButton from "@/components/modals/UserDetailsButton";
 import { useEffect, useState } from "react";
 import { Users, Search, BookOpen, X, ChevronRight, ChevronLeft, Target, FileText, CheckCircle, ListChecks, Check, DollarSign, Trash2, Phone, Pause, Play, Coins } from "lucide-react";
@@ -54,6 +56,9 @@ interface Exam {
 }
 
 export default function CreatorStudentsPage() {
+  const [editUserId,setEditUserId] = useState<string|null>(null);
+  const [branches,setBranches] = useState<{id:string;name:string}[]>([]);
+  useEffect(()=>{fetch("/api/branches").then(r=>r.json()).then(d=>setBranches(d.branches||[])).catch(()=>{});},[]);
   const [students, setStudents] = useState<Student[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [loading, setLoading] = useState(true);
@@ -549,6 +554,7 @@ export default function CreatorStudentsPage() {
                       </>} joined={student.createdAt}
             actions={selectedMonth < bakuMonth() ? <span className="text-xs text-slate-400">Historical record</span> : <DirectoryActions>
                           <UserDetailsButton userId={student.id} />
+                          <button type="button" onClick={()=>setEditUserId(student.id)} className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700"><Pencil className="h-3 w-3"/>Edit</button>
                           <StudentBioButton studentId={student.id} />
                           <button
                             type="button"
@@ -992,6 +998,7 @@ export default function CreatorStudentsPage() {
         </div>
       )}
 
+      <EditAccountModal open={!!editUserId} userId={editUserId} branches={branches} onClose={()=>setEditUserId(null)} onSaved={fetchStudents}/>
       {confirmation}
       {/* Alert Modal */}
       <AlertModal

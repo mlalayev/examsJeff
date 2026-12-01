@@ -4,6 +4,7 @@ import UserDirectoryTable, { UserDirectoryRow, DirectoryActions, DirectoryFee, D
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import CandidateAssignExamModal from "@/components/modals/CandidateAssignExamModal";
 import UserDetailsButton from "@/components/modals/UserDetailsButton";
 import {
   Users,
@@ -66,6 +67,7 @@ export default function ExamCandidatesDashboard({
   const [editUserId, setEditUserId] = useState<string | null>(null);
   const [paymentsStudent, setPaymentsStudent] = useState<StudentRow | null>(null);
   const [examsStudent, setExamsStudent] = useState<StudentRow | null>(null);
+  const [assignStudent,setAssignStudent] = useState<StudentRow|null>(null);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
 
@@ -178,6 +180,7 @@ export default function ExamCandidatesDashboard({
             status={<><span className="rounded-full bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-700">Exam candidate</span></>} joined={student.createdAt}
             actions={<DirectoryActions>
 <UserDetailsButton userId={student.id} />
+<button onClick={()=>setAssignStudent(student)} className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-1 text-xs text-indigo-700"><BookOpen className="h-3 w-3"/>Assign exam</button>
                           <button
                             type="button"
                             onClick={() => setEditUserId(student.id)}
@@ -237,6 +240,7 @@ export default function ExamCandidatesDashboard({
           onChanged={load}
         />
       )}
+      {assignStudent&&<CandidateAssignExamModal key={assignStudent.id} student={assignStudent} onClose={()=>setAssignStudent(null)}/>}
       <StudentExamsModal
         open={!!examsStudent}
         onClose={() => setExamsStudent(null)}

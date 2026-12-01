@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { getActiveSubHref, flattenNavSubs, type CollapsibleSubItem } from "./navUtils";
 
@@ -167,6 +167,7 @@ export default function CollapsibleNavSection({
   exactMatch = false,
 }: Props) {
   const pathname = usePathname();
+  const router = useRouter();
   const { label, icon: Icon, subs } = section;
   const activeHref = getActiveSubHref(pathname, subs, exactMatch);
   const sectionActive = activeHref !== null;
@@ -175,7 +176,7 @@ export default function CollapsibleNavSection({
     <div className="select-none">
       <button
         type="button"
-        onClick={onToggle}
+        onClick={() => { if (section.id === "crm") { router.push("/dashboard/crm"); if (!isOpen) onToggle(); onNavigate?.(); } else onToggle(); }}
         aria-expanded={isOpen}
         className={`w-full flex items-center gap-3 px-3 py-2 rounded transition-colors ${
           sectionActive && !isOpen

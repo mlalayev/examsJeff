@@ -33,6 +33,7 @@ function crmSubs(): CollapsibleSubItem[] {
     { label: "Consultation booked", href: "/dashboard/crm/stages/CONSULTATION_BOOKED" },
     { label: "Attended trial lesson", href: "/dashboard/crm/stages/TRIAL_ATTENDED" },
     { label: "Joined classes", href: "/dashboard/crm/stages/ENROLLED" },
+    { label: "Uninterested", href: "/dashboard/crm/stages/UNINTERESTED" },
   ];
 }
 

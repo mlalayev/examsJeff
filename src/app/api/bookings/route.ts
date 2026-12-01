@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, requireAdminOrBoss, requireBranchAdminOrBoss, assertSameBranchOrBoss } from "@/lib/auth-utils";
+import { ensureCrmContactsSchema } from "@/lib/crm-schema";
+import { syncPlacementContact } from "@/lib/crm-placement";
 import { z } from "zod";
 
 /** User model has firstName/lastName, not name — map for API responses */
@@ -129,7 +131,9 @@ export async function POST(request: Request) {
     
     // Create the booking
     // For ADMIN/BOSS, teacherId can be null or set to the assigning admin
-    const booking = await prisma.booking.create({
+    if (exam.category === "PLACEMENT") await ensureCrmContactsSchema();
+    const booking = await prisma.$transaction(async tx => {
+    const created = await tx.booking.create({
       data: {
         studentId: validatedData.studentId,
         teacherId: null, // Admin-assigned exams don't need a teacher
@@ -153,6 +157,9 @@ export async function POST(request: Request) {
       }
     });
     
+    if (exam.category === "PLACEMENT") await syncPlacementContact(tx, student, user.id);
+    return created;
+    });
     return NextResponse.json({
       message: "Exam assigned successfully",
       studentHasCompletedThisExamBefore,
@@ -166,7 +173,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof z.ZodError) {
       return NextResponse.json(
-        { error: error.errors[0].message },
+        { error: error.issues[0].message },
         { status: 400 }
       );
     }
@@ -283,8 +290,8 @@ export async function GET(request: Request) {
     return NextResponse.json({
       bookings: bookings.map((b) => ({
         ...b,
-        student: b.student != null ? userToNameFields(b.student) : b.student,
-        teacher: b.teacher != null ? userToNameFields(b.teacher) : b.teacher,
+        student: "student" in b && b.student != null ? userToNameFields(b.student) : undefined,
+        teacher: "teacher" in b && b.teacher != null ? userToNameFields(b.teacher) : undefined,
       })),
     });
     

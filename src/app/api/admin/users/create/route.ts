@@ -16,6 +16,7 @@ const createUserSchema = z.object({
   teacherAssignments: teacherAssignmentsSchema,
   childIds: z.array(z.string().min(1)).optional(),
   tags: z.array(z.string().min(1)).max(20).optional(),
+  teacherProfile: z.object({phoneNumber:z.string().optional(),dateOfBirth:z.string().date("Invalid date of birth").nullable().optional()}).optional(),
   studentProfile: z
     .object({
       phoneNumber: z.string().optional(),
@@ -94,6 +95,7 @@ export async function POST(request: Request) {
           approved: validatedData.role === "PARTNER" ? true : (validatedData.approved ?? true),
           branchId: validatedData.role === "PARTNER" ? null : validatedData.branchId,
           tags: validatedData.tags ?? [],
+          ...(validatedData.role === "TEACHER" && validatedData.teacherProfile && {teacherProfile:{create:{phoneNumber:validatedData.teacherProfile.phoneNumber || "",dateOfBirth:validatedData.teacherProfile.dateOfBirth ? new Date(validatedData.teacherProfile.dateOfBirth) : null}}}),
           ...(validatedData.role === "STUDENT" && validatedData.branchId && validatedData.studentProfile && {
             studentProfile: {
               create: {
