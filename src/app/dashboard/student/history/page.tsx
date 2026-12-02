@@ -19,12 +19,15 @@ interface AttemptItem {
 }
 
 export default function StudentHistoryPage() {
+  const [error,setError] = useState("");
+  const [retry,setRetry] = useState(0);
   const [loading, setLoading] = useState(true);
   const [attempts, setAttempts] = useState<AttemptItem[]>([]);
 
   useEffect(() => {
     const load = async () => {
       setLoading(true);
+      setError("");
       try {
         const res = await fetch("/api/student/attempts");
         const json = await res.json();
@@ -32,13 +35,13 @@ export default function StudentHistoryPage() {
         setAttempts(json.attempts || []);
       } catch (e) {
         console.error(e);
-        alert(e instanceof Error ? e.message : "Failed to load attempts");
+        setError("We could not load your exam history. Please try again.");
       } finally {
         setLoading(false);
       }
     };
     load();
-  }, []);
+  }, [retry]);
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -101,7 +104,7 @@ export default function StudentHistoryPage() {
         <p className="text-gray-500 mt-1 text-sm sm:text-base">View all your past exam attempts and results</p>
       </div>
 
-      {loading ? (
+      {error ? <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">{error}<button onClick={()=>setRetry(v=>v+1)} className="ml-3 rounded-lg border px-3 py-2">Try again</button></div> : loading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
             <div key={i} className="bg-white border border-gray-200 rounded-md p-4 sm:p-6">

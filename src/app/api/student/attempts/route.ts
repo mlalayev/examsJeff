@@ -29,14 +29,15 @@ export async function GET() {
           select: {
             type: true,
             rawScore: true,
-            maxScore: true
+            maxScore: true,
+            rubric: true
           }
         },
         booking: { 
           select: { 
             id: true, 
             exam: { select: { id: true, title: true, category: true, track: true } },
-            teacher: { select: { id: true, name: true } }
+            teacher: { select: { id: true, firstName: true, lastName: true } }
           } 
         },
         assignment: {
@@ -46,7 +47,7 @@ export async function GET() {
               select: {
                 id: true,
                 name: true,
-                teacher: { select: { id: true, name: true } }
+                teacher: { select: { id: true, firstName: true, lastName: true } }
               }
             }
           }
@@ -64,7 +65,7 @@ export async function GET() {
             id: true,
             name: true,
             teacherId: true,
-            teacher: { select: { id: true, name: true } }
+            teacher: { select: { id: true, firstName: true, lastName: true } }
           }
         }
       }
@@ -110,10 +111,10 @@ export async function GET() {
         status: a.status,
         createdAt: a.createdAt,
         submittedAt: a.submittedAt,
-        overallPercent: percent,
+        overallPercent: a.status === "DISQUALIFIED" ? null : percent,
         placementLevel: a.placementLevel ?? null,
         exam: examMap.get(a.examId) ?? a.booking?.exam ?? null,
-        class: classInfo,
+        class: classInfo ? {...classInfo, teacher: classInfo.teacher ? {id:classInfo.teacher.id,name:[classInfo.teacher.firstName,classInfo.teacher.lastName].filter(Boolean).join(" ")} : null} : null,
         sections: a.sections.map((s) => ({ type: s.type, rawScore: s.rawScore, maxScore: s.maxScore })),
       };
     });
@@ -127,7 +128,7 @@ export async function GET() {
       if (error.message.includes("Unauthorized") || error.message.includes("Forbidden")) {
         return NextResponse.json({ error: error.message }, { status: 403 });
       }
-      return NextResponse.json({ error: error.message || "Failed to load attempts" }, { status: 500 });
+      return NextResponse.json({ error: "Unable to load exam history. Please try again." }, { status: 500 });
     }
     
     return NextResponse.json({ error: "Failed to load attempts" }, { status: 500 });
