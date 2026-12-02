@@ -21,12 +21,12 @@ const EXAM_OPTIONS: { id: ExamCategory; label: string; description: string }[] =
   {
     id: "IELTS",
     label: "IELTS",
-    description: "First IELTS mock exam will be added to your account",
+    description: "Register and go straight to your IELTS mock exam",
   },
   {
     id: "SAT",
     label: "SAT",
-    description: "First SAT mock exam will be added to your account",
+    description: "Register and go straight to your SAT mock exam",
   },
 ];
 
@@ -89,18 +89,19 @@ function RegisterExamContent() {
         return;
       }
 
+      const destination = `/exam-signup/join?bookingId=${encodeURIComponent(data.booking.id)}`;
       const signInResult = await signIn("credentials", {
         email: form.email,
         password: form.password,
         redirect: false,
-      });
+      }).catch(() => null);
 
-      if (signInResult?.error) {
-        router.push("/auth/login?registered=1");
+      if (!signInResult?.ok || signInResult.error) {
+        router.replace(`/auth/login?registered=1&callbackUrl=${encodeURIComponent(destination)}`);
         return;
       }
 
-      router.push("/dashboard/student/exams");
+      router.replace(destination);
     } catch {
       setError("An unexpected error occurred. Please try again.");
       setLoading(false);
@@ -111,7 +112,7 @@ function RegisterExamContent() {
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#303380] via-[#252a6b] to-[#1a1f4a] px-4 py-8">
       <div className="max-w-xl w-full">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-white mb-2">Sunday Examiner</h1>
+          <h1 className="text-3xl font-bold text-white mb-2">Exam registration</h1>
           <p className="text-white/80 text-sm">
             Create your account and get your first mock exam instantly
           </p>

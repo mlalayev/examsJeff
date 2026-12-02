@@ -7,9 +7,14 @@ import { studentExamsApiUrl } from "@/lib/student-exams-api";
 /**
  * Loads exam IDs the student has already submitted (completed), for Assign Exam UI.
  */
-export function useStudentSubmittedExamIds(studentId: string | null, enabled: boolean) {
+export function useStudentSubmittedExamIds(
+  studentId: string | null,
+  enabled: boolean,
+) {
   const pathname = usePathname();
-  const [submittedExamIds, setSubmittedExamIds] = useState<Set<string>>(() => new Set());
+  const [submittedExamIds, setSubmittedExamIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {

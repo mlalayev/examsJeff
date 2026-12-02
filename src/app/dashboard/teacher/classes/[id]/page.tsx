@@ -1,4 +1,5 @@
 "use client";
+import {formatScore} from "@/lib/score-display";
 
 import StudentProgress from '@/components/teacher/StudentProgress';
 import { useCallback, useEffect, useState } from "react";
@@ -307,7 +308,7 @@ export default function ClassManagePage() {
                         {row.latestAttempt
                           ? `${row.latestAttempt.status}${
                               row.latestAttempt.bandOverall != null
-                                ? ` · ${row.latestAttempt.bandOverall}`
+                                ? ` · ${formatScore(row.latestAttempt.bandOverall,1)}`
                                 : ""
                             }`
                           : "—"}

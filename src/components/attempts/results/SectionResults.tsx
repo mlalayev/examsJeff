@@ -1,3 +1,4 @@
+import {formatScore} from "@/lib/score-display";
 import { CheckCircle2, XCircle } from "lucide-react";
 import type { ResultsData } from "./types";
 
@@ -55,7 +56,7 @@ export function SectionResults({ sections, onSectionClick, role }: SectionResult
               <div className="flex justify-between items-center">
                 <span className="text-xs text-gray-500">{section.type}</span>
                 <span className="text-sm font-semibold text-gray-900">
-                  {section.percentage.toFixed(1)}%
+                  {formatScore(section.percentage)}%
                 </span>
               </div>
             </div>
@@ -70,7 +71,7 @@ export function SectionResults({ sections, onSectionClick, role }: SectionResult
                       <div className="text-xs font-medium text-gray-700">
                         {part.toUpperCase()}
                       </div>
-                      <div className="text-xs text-gray-600">{score}/10</div>
+                      <div className="text-xs text-gray-600">{formatScore(score,1)}/10</div>
                     </div>
                   ))}
                 </div>

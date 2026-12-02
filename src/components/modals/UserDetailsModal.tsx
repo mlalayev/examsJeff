@@ -1,4 +1,5 @@
 "use client";
+import {formatScore} from "@/lib/score-display";
 
 import { useState } from "react";
 import {
@@ -206,7 +207,7 @@ function StudentLayout({ u, editing, setEditing, newRole, setNewRole, newBranchI
                 </div>
                 <div className="flex items-center gap-2">
                   {att.bandOverall != null && (
-                    <span className="text-base font-bold text-blue-700">{att.bandOverall}</span>
+                    <span className="text-base font-bold text-blue-700">{formatScore(att.bandOverall,1)}</span>
                   )}
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
                     att.status === "COMPLETED" ? "bg-emerald-100 text-emerald-700"

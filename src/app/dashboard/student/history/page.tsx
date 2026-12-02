@@ -1,4 +1,5 @@
 "use client";
+import {formatScore} from "@/lib/score-display";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -205,7 +206,7 @@ export default function StudentHistoryPage() {
                             a.overallPercent >= 50 ? "text-yellow-600" :
                             "text-red-600"
                           }`}>
-                            {a.overallPercent}%
+                            {formatScore(a.overallPercent)}%
                           </div>
                         </>
                       )}

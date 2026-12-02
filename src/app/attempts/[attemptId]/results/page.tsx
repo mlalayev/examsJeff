@@ -1,4 +1,5 @@
 "use client";
+import {formatScore} from "@/lib/score-display";
 
 import { textAnswersMatch } from '@/lib/answer-text';
 import { useEffect, useState, type MouseEvent } from "react";
@@ -835,7 +836,7 @@ export default function AttemptResultsPage() {
                 <p className="text-sm text-gray-600">
                   {data.summary.totalCorrect} out of {data.summary.totalQuestions} correct
                   {data.summary.totalPercentage != null
-                    ? ` · ${data.summary.totalPercentage}%`
+                    ? ` · ${formatScore(data.summary.totalPercentage)}%`
                     : ""}
                 </p>
               </div>
@@ -920,7 +921,7 @@ export default function AttemptResultsPage() {
               <p className="text-sm text-gray-600">
                 {data.writingScoreBreakdown?.generalBreakdown ? 'Weighted section score · out of 100' : `${data.summary.totalCorrect} out of ${data.summary.totalQuestions} questions correct`}
                 {data.summary.overallBand != null && (
-                  <> · {data.summary.totalPercentage}%</>
+                  <> · {formatScore(data.summary.totalPercentage)}%</>
                 )}
               </p>
             </div>
@@ -936,7 +937,7 @@ export default function AttemptResultsPage() {
                 </>
               ) : (
                 <>
-                  <div className="text-3xl font-bold text-gray-900">{data.writingGradingPending ? 'Writing yoxlanışı gözlənilir' : `${data.summary.totalPercentage ?? 0}%`}</div>
+                  <div className="text-3xl font-bold text-gray-900">{data.writingGradingPending ? 'Writing yoxlanışı gözlənilir' : `${formatScore(data.summary.totalPercentage ?? 0)}%`}</div>
                   {(data.summary.totalPercentage ?? 0) >= 75 && (
                     <div className="flex items-center gap-1 text-sm text-green-600 mt-1">
                       <Award className="w-4 h-4" />
@@ -970,12 +971,12 @@ export default function AttemptResultsPage() {
           </div>
         </div>
 
-        {data.writingScoreBreakdown?.generalBreakdown && <div className="mb-5 grid gap-3 sm:grid-cols-5">{data.writingScoreBreakdown.generalBreakdown.map(b => <div key={b.type} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">{b.type}</p><strong className="text-xl">{b.points ?? 'Pending'} / {b.maximum}</strong><p className="text-xs text-slate-500">{b.questions} questions</p></div>)}</div>}
+        {data.writingScoreBreakdown?.generalBreakdown && <div className="mb-5 grid gap-3 sm:grid-cols-5">{data.writingScoreBreakdown.generalBreakdown.map(b => <div key={b.type} className="rounded-xl border bg-white p-4"><p className="text-xs text-slate-500">{b.type}</p><strong className="text-xl">{b.points == null ? 'Pending' : formatScore(b.points,1)} / {b.maximum}</strong><p className="text-xs text-slate-500">{b.questions} questions</p></div>)}</div>}
         {!data.writingScoreBreakdown?.generalBreakdown && data.writingScoreBreakdown?.generalWritingPercent != null && !data.writingGradingPending && <p className="mb-5 rounded-lg bg-indigo-50 p-3 text-sm text-indigo-900">
-          Writing: {data.writingScoreBreakdown.generalWritingPercent.toFixed(1)}%
+          Writing: {formatScore(data.writingScoreBreakdown.generalWritingPercent)}%
           {data.writingScoreBreakdown.generalObjectivePercent != null
-            ? ` × 20% + digər suallar: ${data.writingScoreBreakdown.generalObjectivePercent.toFixed(1)}% × 80% = Overall ${data.summary.totalPercentage}%`
-            : ` — Overall ${data.summary.totalPercentage}%`}
+            ? ` × 20% + digər suallar: ${formatScore(data.writingScoreBreakdown.generalObjectivePercent)}% × 80% = Overall ${formatScore(data.summary.totalPercentage)}%`
+            : ` — Overall ${formatScore(data.summary.totalPercentage)}%`}
         </p>}
         {/* Section Results */}
         <div className="mb-6">

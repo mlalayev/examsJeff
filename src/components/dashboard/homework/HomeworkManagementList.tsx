@@ -1,4 +1,5 @@
 "use client";
+import {formatExamScore} from "@/lib/score-display";
 
 import { useState } from "react";
 import useSWR from "swr";
@@ -213,7 +214,7 @@ export default function HomeworkManagementList({
                             Submitted
                             {a.attempt?.bandOverall !== null &&
                             a.attempt?.bandOverall !== undefined
-                              ? ` · Band ${a.attempt.bandOverall}`
+                              ? ` · ${formatExamScore(a.exam?.category,a.attempt.bandOverall)}`
                               : ""}
                           </span>
                         ) : (

@@ -24,7 +24,6 @@ async function getTokenFromRequest(req: NextRequest) {
 
   // Try preferred cookie scheme first
   let token = await getToken({ req, secret, secureCookie: preferSecure });
-
   // Fallback to opposite scheme if not found
   if (!token) {
     token = await getToken({ req, secret, secureCookie: !preferSecure });

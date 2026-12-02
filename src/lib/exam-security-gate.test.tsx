@@ -97,7 +97,7 @@ test('queued tablet exit still blocks after reload when the event cannot reach t
     return workingFetch(url, options);
   });
   await render();
-  expect(host.textContent).toContain('İmtahan nəticəsi etibarsızdır');
+  expect(host.textContent).toContain('This attempt has been disqualified');
   expect(host.textContent).not.toContain('EXAM QUESTIONS');
 });
 test('tablet in-app navigation records the exit on unmount', async () => {
@@ -229,7 +229,7 @@ test('offline desktop visibility violation survives reload with the persisted po
   });
   await render();
   expect(host.textContent).not.toContain('EXAM QUESTIONS');
-  expect(host.textContent).toContain('İmtahan nəticəsi etibarsızdır');
+  expect(host.textContent).toContain('This attempt has been disqualified');
 });
 test('preflight hides questions and disables start until checks and acceptance', async () => {
   await render(); expect(host.textContent).not.toContain('EXAM QUESTIONS');
@@ -242,14 +242,14 @@ test('legacy and exempt attempts do not show lockdown', async () => {
 test('test-mode fullscreen exit is not a violation', async () => {
   await render(); await clickText('Tam ekranı sına');
   await act(async () => { fullscreen = null; document.dispatchEvent(new Event('fullscreenchange')); });
-  expect(responses).toHaveLength(0); expect(host.textContent).not.toContain('İmtahan nəticəsi etibarsızdır');
+  expect(responses).toHaveLength(0); expect(host.textContent).not.toContain('This attempt has been disqualified');
 });
 test('successful acceptance mounts exam; fullscreen exit blocks it', async () => {
   await render(); await preflight(); await clickText('tam ekranda başla');
   expect(responses[0].action).toBe('start'); expect(host.textContent).toContain('EXAM QUESTIONS');
   jest.useFakeTimers();
   await act(async () => { fullscreen = null; document.dispatchEvent(new Event('fullscreenchange')); jest.advanceTimersByTime(400); });
-  expect(host.textContent).toContain('İmtahan nəticəsi etibarsızdır'); expect(host.textContent).not.toContain('EXAM QUESTIONS');
+  expect(host.textContent).toContain('This attempt has been disqualified'); expect(host.textContent).not.toContain('EXAM QUESTIONS');
   expect(responses.some(r => r.event?.kind === 'FULLSCREEN_EXIT')).toBe(true);
 });
 test('fullscreen rejection never starts the exam', async () => {
@@ -315,5 +315,5 @@ test('v3 warning keeps answers mounted, resumes once and disqualifies on the nex
  const Child=()=>{React.useEffect(()=>{mounts++},[]);return <input defaultValue="unsaved answer"/>};
  globalThis.fetch=jest.fn(async(_url:any,options:any)=>{if(options?.method!=='POST')return {ok:true,json:async()=>security} as Response;const body=JSON.parse(options.body);responses.push(body);if(body.action==='start'){security.policy={state:'ACTIVE',policyVersion:3,violationCount:0};return {ok:true,json:async()=>({policyVersion:3})} as Response}if(body.action==='resume'){pending=false;return {ok:true,json:async()=>({violationCount:count})} as Response}if(body.event?.kind==='PAGE_HIDDEN'){count++;pending=count===1;return {ok:true,json:async()=>({warning:pending,invalidated:count>1,violationCount:count})} as Response}return {ok:true,json:async()=>({})} as Response});
  await act(async()=>root.render(<ExamSecurityGate><Child/></ExamSecurityGate>));await preflight();await clickText('tam ekranda başla');expect(mounts).toBe(1);await hidePage();expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();expect(mounts).toBe(1);
- Object.defineProperty(document,'hidden',{configurable:true,value:false});await act(async()=>host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());await clickText('Return to exam');expect(host.querySelector('[role="alertdialog"]')).toBeNull();expect(host.querySelector<HTMLInputElement>('input')!.value).toBe('unsaved answer');expect(mounts).toBe(1);await hidePage();expect(host.textContent).toContain('İmtahan nəticəsi etibarsızdır');expect(responses.filter(r=>r.event?.kind==='PAGE_HIDDEN').map(r=>r.event.generation)).toEqual([0,1]);
+ Object.defineProperty(document,'hidden',{configurable:true,value:false});await act(async()=>host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());await clickText('Return to exam');expect(host.querySelector('[role="alertdialog"]')).toBeNull();expect(host.querySelector<HTMLInputElement>('input')!.value).toBe('unsaved answer');expect(mounts).toBe(1);await hidePage();expect(host.textContent).toContain('This attempt has been disqualified');expect(responses.filter(r=>r.event?.kind==='PAGE_HIDDEN').map(r=>r.event.generation)).toEqual([0,1]);
 });

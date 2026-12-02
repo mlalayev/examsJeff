@@ -1,4 +1,5 @@
 "use client";
+import {formatScore} from "@/lib/score-display";
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -151,7 +152,7 @@ export default function TeacherGradingPage() {
                     {item.bandOverall && (
                       <div className="flex items-center gap-1">
                         <CheckCircle className="w-4 h-4" />
-                        <span>Overall Band: {item.bandOverall}</span>
+                        <span>Overall Band: {formatScore(item.bandOverall,1)}</span>
                       </div>
                     )}
                   </div>

@@ -70,6 +70,13 @@ export async function POST(request: Request) {
           })),
         },
       },
+    }).catch(async error => {
+      // Two tabs or React's development remount may start the same booking.
+      if (error?.code === "P2002") {
+        const existing = await prisma.attempt.findUnique({where:{bookingId}});
+        if (existing) return existing;
+      }
+      throw error;
     });
 
     return NextResponse.json({

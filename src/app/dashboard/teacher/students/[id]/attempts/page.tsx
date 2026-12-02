@@ -1,4 +1,5 @@
  "use client";
+import {formatScore} from "@/lib/score-display";
 
 import StudentProgress from '@/components/teacher/StudentProgress';
 import { useEffect, useState } from "react";
@@ -353,7 +354,7 @@ export default function StudentAttemptsPage() {
                               : "text-rose-600"
                           }`}
                         >
-                          {attempt.overallPercent}%
+                          {formatScore(attempt.overallPercent)}%
                         </span>
                       </div>
                     )}

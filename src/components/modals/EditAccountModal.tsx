@@ -12,7 +12,6 @@ import {
   STUDENT_STATUS_OPTIONS,
   resolveStudyTypes,
 } from "@/lib/study-types";
-
 type Branch = { id: string; name: string };
 
 type Props = {
@@ -122,8 +121,13 @@ export default function EditAccountModal({
           dateOfBirth: toDateInput(u.profile?.dateOfBirth),
           monthlyFee:
             u.profile?.monthlyFee != null ? String(u.profile.monthlyFee) : "",
-          studyTypes: resolveStudyTypes(u.profile?.studyTypes, u.profile?.program),
-          lessonModes: Array.isArray(u.profile?.lessonModes) ? u.profile.lessonModes : [],
+          studyTypes: resolveStudyTypes(
+            u.profile?.studyTypes,
+            u.profile?.program,
+          ),
+          lessonModes: Array.isArray(u.profile?.lessonModes)
+            ? u.profile.lessonModes
+            : [],
           studentKind: u.profile?.studentKind ?? "STUDENT",
           studyStatus: u.profile?.studyStatus ?? "CONTINUES",
         });
@@ -236,8 +240,12 @@ export default function EditAccountModal({
               <UserIcon className="w-5 h-5" style={{ color: ACCENT }} />
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-gray-900">Edit Account</h2>
-              <p className="text-sm text-gray-500">Update any account information</p>
+              <h2 className="text-lg font-semibold text-gray-900">
+                Edit Account
+              </h2>
+              <p className="text-sm text-gray-500">
+                Update any account information
+              </p>
             </div>
           </div>
           <button
@@ -295,7 +303,9 @@ export default function EditAccountModal({
                     onChange={(e) => set("role", e.target.value)}
                     className={inputCls}
                   >
-                    {form.role === "CREATOR" && <option value="CREATOR">Creator</option>}
+                    {form.role === "CREATOR" && (
+                      <option value="CREATOR">Creator</option>
+                    )}
                     {ROLE_OPTIONS.map((r) => (
                       <option key={r.value} value={r.value}>
                         {r.label}
@@ -404,7 +414,9 @@ export default function EditAccountModal({
                       <div className="mt-4">
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           Study types{" "}
-                          <span className="text-gray-400 font-normal">(choose one or more)</span>
+                          <span className="text-gray-400 font-normal">
+                            (choose one or more)
+                          </span>
                         </label>
                         <ToggleChips
                           options={STUDY_TYPES.map((t) => ({
@@ -420,10 +432,15 @@ export default function EditAccountModal({
                       <div className="mt-4">
                         <label className="block text-sm font-medium text-gray-700 mb-2">
                           Lesson modes{" "}
-                          <span className="text-gray-400 font-normal">(choose one or more)</span>
+                          <span className="text-gray-400 font-normal">
+                            (choose one or more)
+                          </span>
                         </label>
                         <ToggleChips
-                          options={LESSON_MODES.map((m) => ({ id: m.id, label: m.label }))}
+                          options={LESSON_MODES.map((m) => ({
+                            id: m.id,
+                            label: m.label,
+                          }))}
                           selected={form.lessonModes}
                           onToggle={(id) => toggleIn("lessonModes", id)}
                         />
@@ -471,7 +488,10 @@ export default function EditAccountModal({
                   onChange={(e) => set("approved", e.target.checked)}
                   className="w-4 h-4 rounded border-gray-300"
                 />
-                <label htmlFor="edit-approved" className="text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="edit-approved"
+                  className="text-sm font-medium text-gray-700"
+                >
                   Approved (can access their dashboard)
                 </label>
               </div>
@@ -494,10 +514,12 @@ export default function EditAccountModal({
             className="px-5 py-2 text-sm font-medium text-white rounded-lg transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
             style={{ backgroundColor: ACCENT }}
             onMouseEnter={(e) => {
-              if (!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = "#252a6b";
+              if (!e.currentTarget.disabled)
+                e.currentTarget.style.backgroundColor = "#252a6b";
             }}
             onMouseLeave={(e) => {
-              if (!e.currentTarget.disabled) e.currentTarget.style.backgroundColor = ACCENT;
+              if (!e.currentTarget.disabled)
+                e.currentTarget.style.backgroundColor = ACCENT;
             }}
           >
             {saving && <Loader2 className="w-4 h-4 animate-spin" />}
