@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, usePathname } from 'next/navigation';
 import { isTabletDevice, isTerminalSecurityEvent, TABLET_LOCKDOWN_NOTICE, FOCUS_LOSS_GRACE_MS, type MonitoringMode } from '@/lib/exam-device';
-import { LOCKDOWN_NOTICE, LOCKDOWN_NOTICE_V2, LOCKDOWN_POLICY_VERSION } from '@/lib/exam-integrity-policy';
+import { LOCKDOWN_NOTICE, LOCKDOWN_NOTICE_V2, LOCKDOWN_NOTICE_V3, LOCKDOWN_POLICY_VERSION } from '@/lib/exam-integrity-policy';
 import { ExamIntegrityReview } from './ExamIntegrityReview';
 
-type Security = { policy: { state: string; policyVersion: number; monitoringMode?: MonitoringMode } | null; status: string; hasSpeaking: boolean; canReview: boolean };
-type Event = { id: string; kind: string; length?: number; field?: string };
+type Security = { policy: { state: string; policyVersion: number; monitoringMode?: MonitoringMode; warningPending?: boolean; violationCount?: number } | null; status: string; hasSpeaking: boolean; canReview: boolean };
+type Event = { generation?: number; id: string; kind: string; length?: number; field?: string };
 export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
   const { attemptId } = useParams<{ attemptId: string }>();
   const path = usePathname();
@@ -25,6 +25,10 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
   const [sound, setSound] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [warning,setWarning] = useState(false);
+  const generation = useRef(0);
+  const resumeEpoch=useRef(0);
+  const [warningAccepted,setWarningAccepted] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const active = useRef(false);
   const completed = useRef(false);
@@ -39,9 +43,12 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
     flushing.current = true;
     try {
       while (queue.current.length) {
+        // Queued departures from the previous client use the initial generation.
+        if (queue.current[0].generation === undefined) queue.current[0].generation = 0;
         const res = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'event', event: queue.current[0] }), keepalive: true });
         if (!res.ok) break;
         const data = await res.json();
+        if (data.warning) { setWarning(true); active.current=false; }
         if (data.invalidated) { setInvalid(true); active.current = false; }
         if (data.ignored && !data.invalidated && isTerminalSecurityEvent(queue.current[0]?.kind, mode.current, policyVersion.current)) setInvalid(false);
         queue.current.shift(); persist();
@@ -50,25 +57,28 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
     finally { flushing.current = false; }
   }, [endpoint, persist]);
   const report = useCallback((kind: string, details: { length?: number; field?: string } = {}) => {
-    const event = { id: crypto.randomUUID(), kind, ...details };
+    const event = { id: crypto.randomUUID(), kind, generation:generation.current, ...details };
     if (queue.current.length < 200 || isTerminalSecurityEvent(kind, mode.current, policyVersion.current)) queue.current.push(event);
     persist(); void flush();
   }, [flush, persist]);
   const load = useCallback(async () => {
+    const epoch=resumeEpoch.current;
     try {
       const res = await fetch(endpoint, { cache: 'no-store' });
       if (!res.ok) throw new Error('İmtahanın təhlükəsizlik vəziyyəti yüklənmədi. Yenidən yoxlayın.');
       const data: Security = await res.json();
       // A poll started before submit may return stale IN_PROGRESS data afterwards.
-      if (completed.current) return;
+      if (completed.current || epoch!==resumeEpoch.current) return;
       mode.current = data.policy?.state === 'PENDING'
         ? (isTabletDevice(navigator.userAgent, navigator.maxTouchPoints) ? 'TABLET' : 'FULLSCREEN')
         : data.policy?.monitoringMode || 'FULLSCREEN';
       policyVersion.current = data.policy?.state === 'PENDING' ? LOCKDOWN_POLICY_VERSION : data.policy?.policyVersion || 1;
+      generation.current = data.policy?.violationCount || 0;
+      if (data.policy?.warningPending) {setWarning(true); active.current=false;}
       setTablet(mode.current === 'TABLET');
       setSecurity(data); setError('');
       if (queue.current.some(e => isTerminalSecurityEvent(e.kind, mode.current, policyVersion.current))) {
-        setInvalid(true); active.current = false;
+        if (policyVersion.current >= 3) setWarning(true); else setInvalid(true); active.current = false;
       }
       if (data.policy?.state === 'INVALID') { setInvalid(true); active.current = false; }
       if (data.status !== 'IN_PROGRESS') active.current = false;
@@ -76,7 +86,7 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
   }, [endpoint]);
   useEffect(() => {
     try { const saved = JSON.parse(localStorage.getItem(queueKey) || '[]'); queue.current = Array.isArray(saved) ? saved.filter(e => e && typeof e.id === 'string' && typeof e.kind === 'string').slice(0, 201) : []; } catch { queue.current = []; }
-    if (queue.current.some(e => e.kind === 'FULLSCREEN_EXIT')) setInvalid(true);
+
     void flush().then(load);
     const timer = setInterval(() => { void flush(); }, 5000);
     return () => clearInterval(timer);
@@ -90,7 +100,7 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
     const recordExit = (kind: string) => {
       if (!active.current) return;
       if (isTerminalSecurityEvent(kind, mode.current, policyVersion.current)) {
-        active.current = false; setInvalid(true); clearFocus();
+        active.current = false; if (policyVersion.current >= 3) {setWarning(true);setWarningAccepted(false);} else setInvalid(true); clearFocus();
       }
       report(kind);
     };
@@ -114,7 +124,7 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
       if (mode.current === 'TABLET' || !active.current || document.fullscreenElement) return;
       // pagehide distinguishes normal refresh/navigation from an observed exit.
       exitTimer = setTimeout(() => {
-        if (leaving.current || !active.current) return;
+        if (leaving.current || !active.current || document.fullscreenElement) return;
         recordExit('FULLSCREEN_EXIT');
       }, 350);
     };
@@ -230,7 +240,7 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
       setSecurity(previous => previous?.policy ? { ...previous, policy: { ...previous.policy, state: 'ACTIVE', monitoringMode: mode.current, policyVersion: policyVersion.current } } : previous);
       // The user may have left while the start request was in flight.
       if ((mode.current === 'TABLET' || policyVersion.current >= 2) && (document.hidden || leaving.current)) {
-        active.current = false; setInvalid(true); report('PAGE_HIDDEN'); return;
+        active.current = false; if(policyVersion.current>=3)setWarning(true);else setInvalid(true); report('PAGE_HIDDEN'); return;
       }
       if (mode.current === 'FULLSCREEN' && policyVersion.current >= 2 && !document.hasFocus()) {
         active.current = false; setError('İmtahan pəncərəsinə qayıdın və başlama düyməsini yenidən basın.'); return;
@@ -239,13 +249,31 @@ export function ExamSecurityGate({ children }: { children: React.ReactNode }) {
       if (security?.policy?.state === 'ACTIVE') report('RESUMED');
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   }
+  async function resumeAfterWarning() {
+    resumeEpoch.current++;
+    setBusy(true);setError('');
+    try {
+      if (mode.current === 'FULLSCREEN' && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+      await flush();
+      if (queue.current.length) throw new Error('Please reconnect to the internet and try again.');
+      if(document.hidden || !document.hasFocus()) throw new Error('Return to the exam window to continue.');
+      const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'resume',accepted:true})});
+      const data=await res.json();if(!res.ok)throw new Error(data.error || 'Unable to resume exam');
+      if(document.hidden || !document.hasFocus()) throw new Error('Return to the exam window to continue.');
+      if(mode.current==='FULLSCREEN'&&!document.fullscreenElement)throw new Error('Return to fullscreen to continue.');
+      generation.current=data.violationCount || 1;
+      leaving.current=false;active.current=true;setWarning(false);setWarningAccepted(false);setReady(true);
+      setSecurity(previous=>previous?.policy?{...previous,policy:{...previous.policy,warningPending:false,violationCount:generation.current}}:previous);
+    } catch(e){setError((e as Error).message);}finally{setBusy(false);}
+  }
+  const warningModal = <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-labelledby="exam-warning-title"><section className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-amber-200 bg-white shadow-2xl"><header className="border-b border-amber-100 bg-amber-50 p-6"><p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Exam security · Final warning</p><h2 id="exam-warning-title" className="mt-2 text-xl font-semibold text-slate-900">You have one chance to continue</h2></header><div className="space-y-4 p-6 text-sm text-slate-600"><p>You left the exam window or fullscreen mode. This is your first warning. <strong className="text-slate-900">Another departure after you continue will disqualify this attempt.</strong></p><ul className="list-disc space-y-2 pl-5"><li>Connect your charger and check your battery level.</li><li>Check that your internet connection is stable.</li><li>Keep this exam tab active. Do not switch tabs, apps or desktops.</li><li>Do not press F11, refresh the page or lock your screen.</li></ul><p>Your saved answers are retained. The exam timer continues. A connection loss alone does not disqualify you.</p><label className="flex items-start gap-2 text-slate-900"><input type="checkbox" autoFocus checked={warningAccepted} onChange={e=>setWarningAccepted(e.target.checked)}/>I have checked my device and understand that another departure will disqualify me.</label>{error&&<p role="alert" className="text-red-700">{error}</p>}</div><footer className="border-t p-5"><button autoFocus disabled={busy||!warningAccepted} onClick={resumeAfterWarning} className="w-full rounded-xl bg-amber-600 px-4 py-3 font-medium text-white disabled:opacity-50">{busy?'Reconnecting…':'Return to exam'}</button></footer></section></div>;
   if (!security) return <div className="p-8">{error || 'İmtahan yoxlanılır…'}{error && <button onClick={load}>Yenidən yoxla</button>}</div>;
   if (!running) return <><div className="min-w-0 lg:ml-72"><div className="mx-auto max-w-7xl pt-16 lg:pt-4"><ExamIntegrityReview attemptId={attemptId} /></div></div>{security.policy?.state === 'INVALID' && !security.canReview ? null : children}</>;
   if (invalid || security.policy?.state === 'INVALID') return <div className="m-8 rounded-xl border border-red-300 bg-red-50 p-8"><h1 className="text-xl font-bold">İmtahan nəticəsi etibarsızdır</h1><p>Qayda pozuntusu — {tablet ? 'imtahan səhifəsindən çıxış' : policyVersion.current >= 2 ? 'imtahan səhifəsindən və ya tam ekrandan çıxış' : 'fullscreen-dən çıxış'}. Cavablar silinməyib, lakin nəticəyə hesablanmayacaq. Texniki problem olubsa müəlliminizlə əlaqə saxlayın.</p><button onClick={() => { void flush(); void load(); }}>Server vəziyyətini yenidən yoxla</button></div>;
-  if (ready) return <><div hidden={completed.current || security.status !== 'IN_PROGRESS'} className="fixed left-1/2 top-0 z-[60] -translate-x-1/2 rounded-b bg-emerald-800 px-3 py-1 text-xs text-white">{tablet ? 'İmtahan səhifəsinə nəzarət aktivdir' : 'Tam ekran və pəncərə nəzarəti aktivdir'}</div>{children}</>;
+  if (ready || warning) return <><div hidden={completed.current || security.status !== 'IN_PROGRESS'} className="fixed left-1/2 top-0 z-[60] -translate-x-1/2 rounded-b bg-emerald-800 px-3 py-1 text-xs text-white">{tablet ? 'İmtahan səhifəsinə nəzarət aktivdir' : 'Tam ekran və pəncərə nəzarəti aktivdir'}</div><div inert={warning ? true : undefined} aria-hidden={warning ? true : undefined}>{ready ? children : null}</div>{warning && warningModal}</>;
   if (!security.policy || security.status !== 'IN_PROGRESS') return <>{children}</>;
   return <div className="mx-auto my-8 max-w-2xl space-y-4 rounded-xl border bg-white p-6 text-gray-900">
-    <h1 className="text-2xl font-semibold">İmtahandan əvvəl cihaz yoxlaması</h1><p>{tablet ? TABLET_LOCKDOWN_NOTICE : policyVersion.current >= 2 ? LOCKDOWN_NOTICE_V2 : LOCKDOWN_NOTICE}</p>
+    <h1 className="text-2xl font-semibold">İmtahandan əvvəl cihaz yoxlaması</h1><p>{policyVersion.current >= 3 ? (tablet ? 'On tablets, keep the exam page active. ' : '') + LOCKDOWN_NOTICE_V3 : tablet ? TABLET_LOCKDOWN_NOTICE : policyVersion.current >= 2 ? LOCKDOWN_NOTICE_V2 : LOCKDOWN_NOTICE}</p>
     <p>Bu cihaz yoxlaması mərhələsində çıxış cəza yaratmır. İlk başlanğıcda sayğac yalnız aşağıdakı başlama düyməsindən sonra işə düşür. Başlanmış imtahana qayıdış sayğacı sıfırlamır.</p>
     <p className="text-sm">Writing cavabları AI dəstəkli müəllim baxışından keçə bilər. İmtahan daxilində paste ölçüləri və yazı uzunluğunun dəyişməsi qeydə alınır; bunlar avtomatik cəza səbəbi deyil.</p>
     {!tablet && <button className="rounded border p-2" onClick={testFullscreen}>{tested ? '✓ Tam ekran yoxlanıb' : 'Tam ekranı sına'}</button>}{' '}

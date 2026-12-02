@@ -260,7 +260,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ att
     await prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM attempts WHERE id = ${attemptId} FOR UPDATE`;
       const latest = await tx.attempt.findUnique({ where: { id: attemptId }, include: { integrity: true } });
-      if (latest?.status !== 'IN_PROGRESS' || latest.integrity?.state === 'INVALID') throw new Error('Attempt is closed');
+      if (latest?.status !== 'IN_PROGRESS' || latest.integrity?.state === 'INVALID' || latest.integrity?.warningPending) throw new Error('Attempt is closed');
       // Update all attempt sections in batch
       const updatePromises = [...mergedUpdates.values()].map((update) =>
         tx.attemptSection.update({

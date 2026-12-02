@@ -50,8 +50,8 @@ test('tablet starts without fullscreen and tab switch immediately blocks questio
   expect(responses[0].monitoringMode).toBe('TABLET');
   expect(host.textContent).toContain('EXAM QUESTIONS');
   await hidePage();
-  expect(host.textContent).not.toContain('EXAM QUESTIONS');
-  expect(host.textContent).toContain('imtahan səhifəsindən çıxış');
+  expect(host.querySelector('[inert]')).not.toBeNull();
+  expect(host.textContent).toContain('You have one chance to continue');
   expect(responses.some(r => r.event?.kind === 'PAGE_HIDDEN')).toBe(true);
 });
 test('tablet preflight and successful submission do not penalize tab switches', async () => {
@@ -69,7 +69,7 @@ test('tablet navigation invalidates and offline evidence is persisted', async ()
   await tabletPreflight(); await clickText('imtahana başla');
   globalThis.fetch = jest.fn(async () => { throw new Error('Offline'); });
   await act(async () => { window.dispatchEvent(new Event('pagehide')); });
-  expect(host.textContent).toContain('İmtahan nəticəsi etibarsızdır');
+  expect(host.textContent).toContain('You have one chance to continue');
   expect(localStorage.getItem('exam-security-events:attempt')).toContain('PAGE_LEAVE');
 });
 test('tablet resize, keyboard focus and fullscreen changes are not violations', async () => {
@@ -125,10 +125,10 @@ const preflight = async () => {
 
 test('new desktop policy blocks hidden pages even while fullscreen stays active', async () => {
   await render(); await preflight(); await clickText('tam ekranda başla');
-  expect(responses[0].policyVersion).toBe(2);
+  expect(responses[0].policyVersion).toBe(3);
   await hidePage();
   expect(document.fullscreenElement).not.toBeNull();
-  expect(host.textContent).not.toContain('EXAM QUESTIONS');
+  expect(host.querySelector('[inert]')).not.toBeNull();
   expect(responses.some(r => r.event?.kind === 'PAGE_HIDDEN')).toBe(true);
 });
 
@@ -143,7 +143,7 @@ test('desktop focus loss blocks without a visibility or fullscreen event', async
   expect(document.hidden).toBe(false);
   expect(document.fullscreenElement).not.toBeNull();
   expect(responses.filter(r => r.event?.kind === 'FOCUS_LOST')).toHaveLength(1);
-  expect(host.textContent).not.toContain('EXAM QUESTIONS');
+  expect(host.querySelector('[inert]')).not.toBeNull();
 });
 
 test('polling detects focus loss while an iframe owns focus without window blur', async () => {
@@ -302,10 +302,18 @@ test('offline fullscreen exit remains blocked and retries its persisted event', 
   const workingFetch = globalThis.fetch;
   globalThis.fetch = jest.fn(async () => { throw new Error('Offline'); });
   await act(async () => { fullscreen = null; document.dispatchEvent(new Event('fullscreenchange')); jest.advanceTimersByTime(400); });
-  expect(host.textContent).toContain('İmtahan nəticəsi etibarsızdır');
+  expect(host.textContent).toContain('You have one chance to continue');
   expect(localStorage.getItem('exam-security-events:attempt')).toContain('FULLSCREEN_EXIT');
   globalThis.fetch = workingFetch;
   await act(async () => { jest.advanceTimersByTime(5000); });
   expect(responses.some(r => r.event?.kind === 'FULLSCREEN_EXIT')).toBe(true);
   expect(localStorage.getItem('exam-security-events:attempt')).toBe('[]');
+});
+
+test('v3 warning keeps answers mounted, resumes once and disqualifies on the next departure',async()=>{
+ let count=0,pending=false;let mounts=0;
+ const Child=()=>{React.useEffect(()=>{mounts++},[]);return <input defaultValue="unsaved answer"/>};
+ globalThis.fetch=jest.fn(async(_url:any,options:any)=>{if(options?.method!=='POST')return {ok:true,json:async()=>security} as Response;const body=JSON.parse(options.body);responses.push(body);if(body.action==='start'){security.policy={state:'ACTIVE',policyVersion:3,violationCount:0};return {ok:true,json:async()=>({policyVersion:3})} as Response}if(body.action==='resume'){pending=false;return {ok:true,json:async()=>({violationCount:count})} as Response}if(body.event?.kind==='PAGE_HIDDEN'){count++;pending=count===1;return {ok:true,json:async()=>({warning:pending,invalidated:count>1,violationCount:count})} as Response}return {ok:true,json:async()=>({})} as Response});
+ await act(async()=>root.render(<ExamSecurityGate><Child/></ExamSecurityGate>));await preflight();await clickText('tam ekranda başla');expect(mounts).toBe(1);await hidePage();expect(host.querySelector('[role="alertdialog"]')).not.toBeNull();expect(mounts).toBe(1);
+ Object.defineProperty(document,'hidden',{configurable:true,value:false});await act(async()=>host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());await clickText('Return to exam');expect(host.querySelector('[role="alertdialog"]')).toBeNull();expect(host.querySelector<HTMLInputElement>('input')!.value).toBe('unsaved answer');expect(mounts).toBe(1);await hidePage();expect(host.textContent).toContain('İmtahan nəticəsi etibarsızdır');expect(responses.filter(r=>r.event?.kind==='PAGE_HIDDEN').map(r=>r.event.generation)).toEqual([0,1]);
 });

@@ -31,19 +31,19 @@ test('tablet fullscreen changes are evidence only', async () => {
 test('new tablet mode is saved only at first acceptance', async () => {
   const start = () => new Request('http://localhost/api/integrity', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X) Safari' },
-    body: JSON.stringify({ action: 'start', accepted: true, policyVersion: 2, monitoringMode: 'TABLET', maxTouchPoints: 5 }),
+    body: JSON.stringify({ action: 'start', accepted: true, policyVersion: 3, monitoringMode: 'TABLET', maxTouchPoints: 5 }),
   });
   db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'PENDING' } });
   expect((await POST(start(), context)).status).toBe(200);
   expect(db.examIntegrity.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ monitoringMode: 'TABLET' }) }));
   db.examIntegrity.update.mockClear();
-  db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'ACTIVE', policyVersion: 2, monitoringMode: 'FULLSCREEN' } });
+  db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'ACTIVE', policyVersion: 3, monitoringMode: 'FULLSCREEN' } });
   expect(await (await POST(start(), context)).json()).toMatchObject({ monitoringMode: 'FULLSCREEN' });
   expect(db.examIntegrity.update).not.toHaveBeenCalled();
 });
 test('desktop cannot request tablet mode and late tablet events are ignored', async () => {
   db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'PENDING' } });
-  expect((await POST(request({ action: 'start', accepted: true, policyVersion: 2, monitoringMode: 'TABLET' }), context)).status).toBe(400);
+  expect((await POST(request({ action: 'start', accepted: true, policyVersion: 3, monitoringMode: 'TABLET' }), context)).status).toBe(400);
   expect(db.examIntegrity.update).not.toHaveBeenCalled();
   db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'SUBMITTED', integrity: { state: 'ACTIVE', monitoringMode: 'TABLET' } });
   expect(await (await POST(event('PAGE_HIDDEN'), context)).json()).toMatchObject({ ignored: true });
@@ -61,11 +61,8 @@ beforeEach(() => {
   db.examIntegrityEvent.count.mockResolvedValue(0);
 });
 afterEach(() => { delete process.env.EXAM_LOCKDOWN_ENABLED; });
-test.each(['SAT', 'MATH'])('%s never gets a new policy', category => {
-  process.env.EXAM_LOCKDOWN_ENABLED = 'true'; expect(requiresLockdown(category)).toBe(false); expect(newIntegrityPolicy(category)).toBeUndefined();
-});
-test.each(['IELTS', 'TOEFL', 'PLACEMENT', 'GENERAL_ENGLISH', 'KIDS'])('%s gets policy only after rollout flag', category => {
-  expect(newIntegrityPolicy(category)).toBeUndefined(); process.env.EXAM_LOCKDOWN_ENABLED = 'true'; expect(newIntegrityPolicy(category)).toEqual({ create: { policyVersion: 2 } });
+test.each(['SAT','MATH','IELTS','TOEFL','PLACEMENT','GENERAL_ENGLISH','KIDS'])('%s shares the enabled-by-default policy', category => {
+ expect(requiresLockdown(category)).toBe(true);expect(newIntegrityPolicy(category)).toEqual({create:{policyVersion:3}});process.env.EXAM_LOCKDOWN_ENABLED='false';expect(newIntegrityPolicy(category)).toBeUndefined();
 });
 test('legacy attempt is not blocked or enrolled retroactively', async () => {
   db.examIntegrity.findUnique.mockResolvedValue(null);
@@ -125,8 +122,8 @@ test('new policy cannot be downgraded by a stale client', async () => {
 
 test('old pending policy upgrades only on acceptance; an active policy is never upgraded', async () => {
   db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'PENDING', policyVersion: 1 } });
-  await POST(request({ action: 'start', accepted: true, policyVersion: 2 }), context);
-  expect(db.examIntegrity.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ policyVersion: 2 }) }));
+  await POST(request({ action: 'start', accepted: true, policyVersion: 3 }), context);
+  expect(db.examIntegrity.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ policyVersion: 3 }) }));
   db.examIntegrity.update.mockClear();
   db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'ACTIVE', policyVersion: 1 } });
   expect(await (await POST(request({ action: 'start', accepted: true, policyVersion: 1 }), context)).json()).toMatchObject({ policyVersion: 1 });
@@ -143,8 +140,8 @@ test('another student cannot start or invalidate attempt', async () => {
   expect((await POST(event('FULLSCREEN_EXIT'), context)).status).toBe(403); expect(db.attempt.update).not.toHaveBeenCalled();
 });
 test('initial acceptance starts clock; resume does not reset it', async () => {
-  const start = () => request({ action: 'start', accepted: true, policyVersion: 2 });
-  db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'ACTIVE', policyVersion: 2 } });
+  const start = () => request({ action: 'start', accepted: true, policyVersion: 3 });
+  db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'ACTIVE', policyVersion: 3 } });
   await POST(start(), context); expect(db.attempt.update).not.toHaveBeenCalled();
   db.attempt.findUnique.mockResolvedValue({ studentId: 'student', status: 'IN_PROGRESS', integrity: { state: 'PENDING' } });
   await POST(start(), context); expect(db.attempt.update).toHaveBeenCalledWith({ where: { id: 'attempt' }, data: { startedAt: expect.any(Date) } });

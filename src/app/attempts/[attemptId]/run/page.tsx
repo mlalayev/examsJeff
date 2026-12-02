@@ -1,4 +1,5 @@
 "use client";
+import DesmosCalculator from "@/components/attempts/DesmosCalculator";
 import { examAnswerInputProps } from '@/lib/exam-answer-input';
 import { showExamNotice } from '@/lib/exam-notice';
 
@@ -1971,6 +1972,7 @@ export default function AttemptRunnerPage() {
         sectionTitle={currentSection?.title || ""}
       />
 
+      {data?.examCategory === "MATH" && <DesmosCalculator/>}
       <SubmitModal
         isOpen={showSubmitModal}
         onClose={() => setShowSubmitModal(false)}

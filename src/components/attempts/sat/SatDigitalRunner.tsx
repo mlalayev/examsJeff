@@ -1,4 +1,5 @@
 "use client";
+import DesmosCalculator from "@/components/attempts/DesmosCalculator";
 
 import { withSatBreak } from '@/lib/sat-break';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -219,6 +220,7 @@ export function SatDigitalRunner({
       if (!res.ok) throw new Error(json.error || "Failed to load");
 
       if (json.status === "SUBMITTED" || json.status === "COMPLETED") {
+        window.dispatchEvent(new Event('exam-submitted'));
         router.replace(`/attempts/${attemptId}/results`);
         return;
       }
@@ -504,6 +506,7 @@ export function SatDigitalRunner({
           localStorage.removeItem(satTimerKey(attemptId, s.id));
         }
       }
+      window.dispatchEvent(new Event('exam-submitted'));
       router.replace(`/attempts/${attemptId}/results`);
     } catch (e) {
       reportSaveError(e);
@@ -574,6 +577,7 @@ export function SatDigitalRunner({
         annotateMode ? "selection:bg-amber-200" : ""
       }`}
     >
+      {isMathModule && !isBreak && <DesmosCalculator/>}
       {saveError && (
         <div role="alert" className="mx-6 mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {saveError} Your answers are kept on this device. Check your connection and try submitting again.

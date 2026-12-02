@@ -4,7 +4,8 @@ import UserDirectoryTable, { UserDirectoryRow, DirectoryActions, DirectoryFee, D
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import CandidateAssignExamModal from "@/components/modals/CandidateAssignExamModal";
+import {AlertModal} from "@/components/modals/AlertModal";
+import StudentAssignExamModal from "@/components/modals/StudentAssignExamModal";
 import UserDetailsButton from "@/components/modals/UserDetailsButton";
 import {
   Users,
@@ -67,6 +68,7 @@ export default function ExamCandidatesDashboard({
   const [editUserId, setEditUserId] = useState<string | null>(null);
   const [paymentsStudent, setPaymentsStudent] = useState<StudentRow | null>(null);
   const [examsStudent, setExamsStudent] = useState<StudentRow | null>(null);
+  const [assignNotice,setAssignNotice] = useState<{isOpen:boolean;title:string;message:string;type?:"success"|"error"|"warning"|"info"}>({isOpen:false,title:"",message:""});
   const [assignStudent,setAssignStudent] = useState<StudentRow|null>(null);
   const [enrolling, setEnrolling] = useState<string | null>(null);
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
@@ -240,7 +242,8 @@ export default function ExamCandidatesDashboard({
           onChanged={load}
         />
       )}
-      {assignStudent&&<CandidateAssignExamModal key={assignStudent.id} student={assignStudent} onClose={()=>setAssignStudent(null)}/>}
+      {assignStudent&&<StudentAssignExamModal key={assignStudent.id} student={assignStudent} onNotice={setAssignNotice} onClose={()=>setAssignStudent(null)}/>}
+      <AlertModal {...assignNotice} onClose={()=>setAssignNotice(n=>({...n,isOpen:false}))}/>
       <StudentExamsModal
         open={!!examsStudent}
         onClose={() => setExamsStudent(null)}
