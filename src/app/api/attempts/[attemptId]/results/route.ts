@@ -218,17 +218,15 @@ export async function GET(
       }
     }
 
-    if (!attempt.booking) {
-      return NextResponse.json(
-        { error: "Booking not found for this attempt" },
-        { status: 404 }
-      );
-    }
-
-    const booking = attempt.booking; // Type narrowing for TypeScript
-
-    // Get exam with sections from database
-    const examWithSections = booking.exam;
+    // Direct and homework attempts are valid without a booking.
+    const examWithSections = attempt.booking?.exam ?? await prisma.exam.findUnique({
+      where:{id:attempt.examId},
+      include:{sections:{orderBy:{order:"asc"},include:{questions:{orderBy:{order:"asc"}}}}},
+    });
+    const student = attempt.booking?.student ?? await prisma.user.findUnique({
+      where:{id:attempt.studentId},select:{firstName:true,lastName:true,email:true},
+    });
+    const studentName = student ? [student.firstName,student.lastName].filter(Boolean).join(" ") || student.email : "Student unavailable";
 
     if (!examWithSections?.sections || examWithSections.sections.length === 0) {
       return NextResponse.json(
@@ -238,17 +236,17 @@ export async function GET(
     }
 
     const role = (user as any).role;
-    const isOwner = booking.studentId === user.id;
+    const isOwner = attempt.studentId === user.id;
     const isTeacher = role === "TEACHER" || role === "ADMIN" || role === "BRANCH_ADMIN" || role === "BOSS" || role === "BRANCH_BOSS" || role === "CREATOR";
     const isParent =
       role === "PARENT" &&
       (await prisma.parentChild.findFirst({
-        where: { parentId: user.id, childId: booking.studentId },
+        where: { parentId: user.id, childId: attempt.studentId },
         select: { id: true },
       })) != null;
 
     if (role === 'TEACHER') {
-      const scope = await teacherStudentScope(user.id, booking.studentId);
+      const scope = await teacherStudentScope(user.id, attempt.studentId);
       if (!scope.categories.includes(examWithSections.category)) return NextResponse.json({error:'Forbidden'}, {status:403});
     }
     // Authorization check
@@ -413,10 +411,10 @@ export async function GET(
 
       return NextResponse.json({
         attemptId: attempt.id,
-        examTitle: booking.exam.title,
+        examTitle: examWithSections.title,
         examCategory: examWithSections.category,
         submittedAt: attempt.submittedAt,
-        studentName: [booking.student.firstName, booking.student.lastName].filter(Boolean).join(' ') || booking.student.email,
+        studentName: studentName,
         status: attempt.status,
         role: isParent ? "PARENT" : "STUDENT",
         speakingRecordings,
@@ -746,9 +744,9 @@ export async function GET(
 
       return NextResponse.json({
         attemptId: attempt.id,
-        examTitle: booking.exam.title,
+        examTitle: examWithSections.title,
         examCategory: examWithSections.category,
-        studentName: [booking.student.firstName, booking.student.lastName].filter(Boolean).join(' ') || booking.student.email,
+        studentName: studentName,
         submittedAt: attempt.submittedAt,
         status: attempt.status,
         role: "TEACHER",

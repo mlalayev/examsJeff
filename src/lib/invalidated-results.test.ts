@@ -1,7 +1,7 @@
 import { GET } from '@/app/api/attempts/[attemptId]/results/route';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth-utils';
-jest.mock('@/lib/prisma', () => ({ prisma: { attempt: { findUnique: jest.fn() }, examIntegrity: { findUnique: jest.fn() }, attemptAnswer: { findMany: jest.fn() } } }));
+jest.mock('@/lib/prisma', () => ({ prisma: { exam:{findUnique:jest.fn()},user:{findUnique:jest.fn()}, attempt: { findUnique: jest.fn() }, examIntegrity: { findUnique: jest.fn() }, attemptAnswer: { findMany: jest.fn() } } }));
 jest.mock('@/lib/auth-utils', () => ({ requireAuth: jest.fn() }));
 jest.mock('@/lib/teacher-exam-scope', () => ({ teacherStudentScope: jest.fn().mockResolvedValue({ categories: [] }) }));
 jest.mock('@/lib/coins', () => ({ getAttemptCoinReward: jest.fn() }));
@@ -39,3 +39,9 @@ test.each([['2',2],[2,'2'],[' School ','school']])('result review scores short t
  expect(body.sections[0].questions[0].isCorrect).toBe(true);
  expect(body.summary.totalCorrect).toBe(1);
 });
+
+test.each(['SUBMITTED','DISQUALIFIED'])('staff can open a %s attempt without a booking',async status=>{
+ const attempt=await db.attempt.findUnique();db.exam.findUnique.mockResolvedValue(attempt.booking.exam);db.user.findUnique.mockResolvedValue({firstName:'Test',lastName:'Student',email:'s@example.com'});db.attempt.findUnique.mockResolvedValue({...attempt,examId:'exam',booking:null,status});db.examIntegrity.findUnique.mockResolvedValue(status==='DISQUALIFIED'?{state:'INVALID'}:null);
+ const response=await GET({} as any,{params:Promise.resolve({attemptId:'a'})});const body=await response.json();expect(response.status).toBe(200);expect(body.examTitle).toBe('Test');expect(body.studentName).toBe('Test Student');expect(db.exam.findUnique).toHaveBeenCalledWith(expect.objectContaining({where:{id:'exam'}}));
+});
+test('an unrelated student cannot read results when booking is absent',async()=>{const attempt=await db.attempt.findUnique();db.exam.findUnique.mockResolvedValue(attempt.booking.exam);db.user.findUnique.mockResolvedValue({email:'s@example.com'});db.attempt.findUnique.mockResolvedValue({...attempt,booking:null});(requireAuth as jest.Mock).mockResolvedValue({id:'other',role:'STUDENT'});expect((await GET({} as any,{params:Promise.resolve({attemptId:'a'})})).status).toBe(403)});
