@@ -311,6 +311,7 @@ export default function BossUsersPage() {
 
       <CreateUserModal
         open={showCreate}
+        initialRole={pageRole === "PARENT" ? "PARENT" : "STUDENT"}
         branches={branches}
         students={users
           .filter((u) => u.role === "STUDENT")

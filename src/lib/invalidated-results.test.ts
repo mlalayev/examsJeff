@@ -1,7 +1,7 @@
 import { GET } from '@/app/api/attempts/[attemptId]/results/route';
 import { prisma } from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth-utils';
-jest.mock('@/lib/prisma', () => ({ prisma: { exam:{findUnique:jest.fn()},user:{findUnique:jest.fn()}, attempt: { findUnique: jest.fn() }, examIntegrity: { findUnique: jest.fn() }, attemptAnswer: { findMany: jest.fn() } } }));
+jest.mock('@/lib/prisma', () => ({ prisma: { parentChild:{findFirst:jest.fn()}, exam:{findUnique:jest.fn()},user:{findUnique:jest.fn()}, attempt: { findUnique: jest.fn() }, examIntegrity: { findUnique: jest.fn() }, attemptAnswer: { findMany: jest.fn() } } }));
 jest.mock('@/lib/auth-utils', () => ({ requireAuth: jest.fn() }));
 jest.mock('@/lib/teacher-exam-scope', () => ({ teacherStudentScope: jest.fn().mockResolvedValue({ categories: [] }) }));
 jest.mock('@/lib/coins', () => ({ getAttemptCoinReward: jest.fn() }));
@@ -45,3 +45,13 @@ test.each(['SUBMITTED','DISQUALIFIED'])('staff can open a %s attempt without a b
  const response=await GET({} as any,{params:Promise.resolve({attemptId:'a'})});const body=await response.json();expect(response.status).toBe(200);expect(body.examTitle).toBe('Test');expect(body.studentName).toBe('Test Student');expect(db.exam.findUnique).toHaveBeenCalledWith(expect.objectContaining({where:{id:'exam'}}));
 });
 test('an unrelated student cannot read results when booking is absent',async()=>{const attempt=await db.attempt.findUnique();db.exam.findUnique.mockResolvedValue(attempt.booking.exam);db.user.findUnique.mockResolvedValue({email:'s@example.com'});db.attempt.findUnique.mockResolvedValue({...attempt,booking:null});(requireAuth as jest.Mock).mockResolvedValue({id:'other',role:'STUDENT'});expect((await GET({} as any,{params:Promise.resolve({attemptId:'a'})})).status).toBe(403)});
+
+
+test('an assigned parent can read submitted results without receiving answer keys',async()=>{
+ const attempt=await db.attempt.findUnique();db.attempt.findUnique.mockResolvedValue({...attempt,status:'SUBMITTED'});db.examIntegrity.findUnique.mockResolvedValue(null);db.parentChild.findFirst.mockResolvedValue({id:'link'});(requireAuth as jest.Mock).mockResolvedValue({id:'parent',role:'PARENT',approved:true});
+ const response=await GET({} as any,{params:Promise.resolve({attemptId:'a'})});const body=await response.json();expect(response.status).toBe(200);expect(body.role).toBe('PARENT');expect(db.parentChild.findFirst).toHaveBeenCalledWith({where:{parentId:'parent',childId:'student'},select:{id:true}});expect(JSON.stringify(body)).not.toContain('answerKey');
+});
+test('an unrelated parent cannot read submitted results',async()=>{
+ const attempt=await db.attempt.findUnique();db.attempt.findUnique.mockResolvedValue({...attempt,status:'SUBMITTED'});db.examIntegrity.findUnique.mockResolvedValue(null);db.parentChild.findFirst.mockResolvedValue(null);(requireAuth as jest.Mock).mockResolvedValue({id:'other-parent',role:'PARENT',approved:true});
+ expect((await GET({} as any,{params:Promise.resolve({attemptId:'a'})})).status).toBe(403);
+});

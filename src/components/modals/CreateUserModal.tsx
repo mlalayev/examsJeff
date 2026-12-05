@@ -1,5 +1,6 @@
 "use client";
 
+import ParentStudentPicker from "@/components/forms/ParentStudentPicker";
 import StudentTeachers, {assignmentPayload, type TeacherRow} from "@/components/forms/StudentTeachers";
 import {useSession} from "next-auth/react";
 import { useState } from "react";
@@ -23,6 +24,7 @@ type Props = {
   onClose: () => void;
   onCreated?: (user: { id: string }) => void;
   studentOnly?: boolean;
+  initialRole?: "STUDENT" | "PARENT";
 };
 
 type FormState = {
@@ -83,11 +85,12 @@ export default function CreateUserModal({
   onClose,
   onCreated,
   studentOnly = false,
+  initialRole = "STUDENT",
 }: Props) {
   const {data:session}=useSession();
   const roleOptions=(session?.user as {role?:string})?.role === "CREATOR" ? [...ROLE_OPTIONS,...["BOSS","BRANCH_ADMIN","BRANCH_BOSS","CREATOR"].map(value=>({value,label:value.replaceAll("_"," ")}))] : ROLE_OPTIONS;
   const [teacherRows, setTeacherRows] = useState<TeacherRow[]>([]);
-  const [form, setForm] = useState<FormState>(emptyForm);
+  const [form, setForm] = useState<FormState>({...emptyForm,role:initialRole});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -103,7 +106,7 @@ export default function CreateUserModal({
     }));
 
   const reset = () => {
-    setForm(emptyForm);
+    setForm({...emptyForm,role:initialRole});
     setError("");
   };
 
@@ -404,32 +407,7 @@ export default function CreateUserModal({
               <h3 className="text-sm font-semibold text-gray-900 mb-3">
                 Children <span className="text-red-500">*</span>
               </h3>
-              <div className="border border-gray-200 rounded-lg p-3 max-h-56 overflow-y-auto space-y-2">
-                {students.length === 0 ? (
-                  <p className="text-sm text-gray-500">No students available.</p>
-                ) : (
-                  students.map((s) => {
-                    const checked = form.childIds.includes(s.id);
-                    return (
-                      <label key={s.id} className="flex items-center gap-3 text-sm text-gray-800">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => {
-                            const next = e.target.checked
-                              ? Array.from(new Set([...form.childIds, s.id]))
-                              : form.childIds.filter((id) => id !== s.id);
-                            set("childIds", next);
-                          }}
-                          className="w-4 h-4 rounded border-gray-300"
-                        />
-                        <span className="truncate">{s.label}</span>
-                      </label>
-                    );
-                  })
-                )}
-              </div>
-              <p className="text-xs text-gray-500 mt-1">Selected: {form.childIds.length}</p>
+              <ParentStudentPicker value={form.childIds} onChange={ids=>set("childIds",ids)}/>
             </div>
           )}
 

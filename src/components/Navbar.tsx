@@ -80,6 +80,7 @@ export default function Navbar() {
     const role = (session.user as any).role;
     if (role === "CREATOR") return "/dashboard/creator";
     if (role === "STUDENT") return "/dashboard/student";
+    if (role === "PARENT") return "/dashboard/parent";
     if (role === "TEACHER") return "/dashboard/teacher";
     if (role === "ADMIN") return "/dashboard/admin";
     if (role === "BOSS") return "/dashboard/boss";
@@ -91,6 +92,7 @@ export default function Navbar() {
     switch (role) {
       case "CREATOR": return "System Creator";
       case "STUDENT": return "Student";
+      case "PARENT": return "Parent";
       case "TEACHER": return "Teacher";
       case "ADMIN": return "Admin";
       case "BOSS": return "Boss";

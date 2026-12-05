@@ -45,6 +45,9 @@ export default function DashboardPage() {
       case "CREATOR":
         router.push("/dashboard/creator");
         break;
+      case "PARENT":
+        router.push("/dashboard/parent");
+        break;
       case "PARTNER":
         router.push("/dashboard/partner");
         break;

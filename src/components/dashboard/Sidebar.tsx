@@ -113,6 +113,8 @@ export default function Sidebar() {
               </>
             ) : role === "STUDENT" ? (
               <StudentNav onNavigate={() => setIsOpen(false)} />
+            ) : role === "PARENT" ? (
+              <Link href="/dashboard/parent" onClick={()=>setIsOpen(false)} className="flex items-center gap-3 rounded-lg bg-[#303380] px-3 py-3 text-sm text-white"><Home size={18}/>My students</Link>
             ) : usesStaffNav ? (
               <StaffNav role={role!} onNavigate={() => setIsOpen(false)} />
             ) : null}

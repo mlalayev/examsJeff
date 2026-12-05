@@ -98,6 +98,11 @@ export default async function middleware(req: NextRequest) {
       return NextResponse.redirect(new URL("/pending", req.url));
   }
 
+  if (path === "/dashboard/parent" || path.startsWith("/dashboard/parent/")) {
+    if (token.role !== "PARENT") return NextResponse.redirect(new URL("/auth/login?error=unauthorized", req.url));
+    if (!token.approved) return NextResponse.redirect(new URL("/pending", req.url));
+  }
+
   // Student dashboard routes (must be approved unless elevated roles)
   if (path === "/dashboard/student" || path.startsWith("/dashboard/student/")) {
     const approved = (token as any)?.approved ?? false;
